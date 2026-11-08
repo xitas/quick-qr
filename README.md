@@ -2,6 +2,8 @@
 
 A simple QR code generator that runs entirely in your browser. Nothing you type is uploaded.
 
+**Live demo:** [https://xitas.github.io/quick-qr/](https://xitas.github.io/quick-qr/)
+
 ## Features
 
 - **QR types:** text or URL, WiFi, phone number, email and contact card (vCard)
@@ -14,7 +16,7 @@ A simple QR code generator that runs entirely in your browser. Nothing you type 
 
 ## Run locally
 
-Open `index.html` in a browser. There is no build step.
+Use the [live demo](https://xitas.github.io/quick-qr/), or open `index.html` in a browser. There is no build step.
 
 If **Copy image** is blocked when the page is opened as a local file, serve the folder instead:
 
