@@ -34,21 +34,48 @@ python -m http.server
 ## Files
 
 ```
-index.html            Page markup and script load order
+index.html                 Page markup and script load order
 assets/
-  css/style.css       Styles and the light and dark themes
+  css/style.css            Styles and the light and dark themes
   js/
-    qr-types.js       Builds each type's QR content and validates input
-    render.js         Draws the QR code to a canvas and builds the SVG
-    contrast.js       Color contrast checks and warnings
-    storage.js        Safe browser storage and the history list
-    theme.js          Light and dark theme switching
-    app.js            Page UI: form, tabs, preview, actions, history
-  vendor/qrcode-generator/
-                      The QR code library and its license
-tests/                Tests (coming soon)
-tools/                Helper scripts (coming soon)
+    qr-types.js            Builds each type's QR content and validates input
+    render.js              Draws the QR code to a canvas and builds the SVG
+    contrast.js            Color contrast checks and warnings
+    storage.js             Safe browser storage and the history list
+    theme.js               Light and dark theme switching
+    app.js                 Page UI: form, tabs, preview, actions, history
+  vendor/qrcode-generator/ The QR code library and its license
+tests/
+  unit/                    Node tests: payloads, contrast, history, SVG, scanning
+  browser/                 Playwright tests in Chromium and Firefox
+  fixtures/                Recorded sample output and saved history
+tools/                     Helper scripts (coming soon)
 ```
+
+## Running tests
+
+You need Node.js 22 or later.
+
+```sh
+npm ci                     # install the test tools (the page itself never loads them)
+npm test                   # unit and scan tests
+npx playwright install     # first time only: download Chromium and Firefox
+npm run test:browser       # browser tests in Chromium and Firefox
+```
+
+The scan tests build real QR codes, draw them the same way the app does, and read them back with two independent readers ([jsQR](https://github.com/cozmo/jsQR) and [ZXing](https://github.com/Sec-ant/zxing-wasm)). Known bugs are recorded as *todo* tests in Node and as *expected failures* in Playwright. They're listed in the output, but they don't fail the run.
+
+To run the browser tests on Linux, as CI does, use the official Playwright Docker image. Its version must match `@playwright/test` in `package.json`:
+
+```sh
+docker run --rm --ipc=host -v "$PWD":/work -v /work/node_modules -w /work \
+  mcr.microsoft.com/playwright:v1.65.1-noble \
+  sh -c "npm ci && npm test && npx playwright test"
+```
+
+The extra `-v /work/node_modules` keeps the container's Linux packages separate, so your own `node_modules` folder isn't touched. On Windows PowerShell, use `${PWD}` instead of `"$PWD"`.
+
+GitHub Actions runs all of this on every push and pull request. See [`.github/workflows/test.yml`](.github/workflows/test.yml).
 
 ## Privacy
 

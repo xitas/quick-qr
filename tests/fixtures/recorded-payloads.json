@@ -1,0 +1,595 @@
+{
+  "source": "Recorded from the app in Chromium before the files were split (commit 128b0b6).",
+  "cases": [
+    {
+      "label": "text empty",
+      "type": "text",
+      "fields": {
+        "content": ""
+      },
+      "status": "empty",
+      "message": "Type some text or paste a link to get started.",
+      "field": "content"
+    },
+    {
+      "label": "plain text",
+      "type": "text",
+      "fields": {
+        "content": "Hello world"
+      },
+      "status": "ok",
+      "payload": "Hello world",
+      "summary": "Hello world",
+      "hint": ""
+    },
+    {
+      "label": "trimmed text",
+      "type": "text",
+      "fields": {
+        "content": "  padded text  "
+      },
+      "status": "ok",
+      "payload": "padded text",
+      "summary": "padded text",
+      "hint": ""
+    },
+    {
+      "label": "multiline",
+      "type": "text",
+      "fields": {
+        "content": "line one\nline two"
+      },
+      "status": "ok",
+      "payload": "line one\nline two",
+      "summary": "line one\nline two",
+      "hint": ""
+    },
+    {
+      "label": "unicode",
+      "type": "text",
+      "fields": {
+        "content": "Ünïcødé 😀 日本語 — “quotes”"
+      },
+      "status": "ok",
+      "payload": "Ünïcødé 😀 日本語 — “quotes”",
+      "summary": "Ünïcødé 😀 日本語 — “quotes”",
+      "hint": ""
+    },
+    {
+      "label": "long summary",
+      "type": "text",
+      "fields": {
+        "content": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "status": "ok",
+      "payload": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "summary": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+      "hint": ""
+    },
+    {
+      "label": "https url",
+      "type": "text",
+      "fields": {
+        "content": "https://example.com/path?q=1&x=ä#frag"
+      },
+      "status": "ok",
+      "payload": "https://example.com/path?q=1&x=ä#frag",
+      "summary": "example.com/path?q=1&x=ä#frag",
+      "hint": ""
+    },
+    {
+      "label": "http url",
+      "type": "text",
+      "fields": {
+        "content": "http://example.com"
+      },
+      "status": "ok",
+      "payload": "http://example.com",
+      "summary": "example.com",
+      "hint": ""
+    },
+    {
+      "label": "upper url",
+      "type": "text",
+      "fields": {
+        "content": "HTTPS://EXAMPLE.COM"
+      },
+      "status": "ok",
+      "payload": "HTTPS://EXAMPLE.COM",
+      "summary": "EXAMPLE.COM",
+      "hint": ""
+    },
+    {
+      "label": "bare domain hint",
+      "type": "text",
+      "fields": {
+        "content": "example.com"
+      },
+      "status": "ok",
+      "payload": "example.com",
+      "summary": "example.com",
+      "hint": "Tip: start the link with https:// so every scanner opens it as a website."
+    },
+    {
+      "label": "bare domain path hint",
+      "type": "text",
+      "fields": {
+        "content": "example.com/some/path"
+      },
+      "status": "ok",
+      "payload": "example.com/some/path",
+      "summary": "example.com/some/path",
+      "hint": "Tip: start the link with https:// so every scanner opens it as a website."
+    },
+    {
+      "label": "www hint",
+      "type": "text",
+      "fields": {
+        "content": "www.example.com"
+      },
+      "status": "ok",
+      "payload": "www.example.com",
+      "summary": "www.example.com",
+      "hint": "Tip: start the link with https:// so every scanner opens it as a website."
+    },
+    {
+      "label": "localhost",
+      "type": "text",
+      "fields": {
+        "content": "https://localhost:8080/x"
+      },
+      "status": "ok",
+      "payload": "https://localhost:8080/x",
+      "summary": "localhost:8080/x",
+      "hint": ""
+    },
+    {
+      "label": "url with space",
+      "type": "text",
+      "fields": {
+        "content": "https://exa mple.com"
+      },
+      "status": "invalid",
+      "message": "URLs can’t contain spaces. Check for a stray space or line break.",
+      "field": "content"
+    },
+    {
+      "label": "url no dot",
+      "type": "text",
+      "fields": {
+        "content": "https://nodot"
+      },
+      "status": "invalid",
+      "message": "That URL doesn’t look quite right. Try something like https://example.com",
+      "field": "content"
+    },
+    {
+      "label": "url double dot",
+      "type": "text",
+      "fields": {
+        "content": "https://example..com"
+      },
+      "status": "invalid",
+      "message": "That URL doesn’t look quite right. Try something like https://example.com",
+      "field": "content"
+    },
+    {
+      "label": "url scheme only",
+      "type": "text",
+      "fields": {
+        "content": "https://"
+      },
+      "status": "invalid",
+      "message": "That URL doesn’t look quite right. Try something like https://example.com",
+      "field": "content"
+    },
+    {
+      "label": "www only",
+      "type": "text",
+      "fields": {
+        "content": "www."
+      },
+      "status": "invalid",
+      "message": "That URL doesn’t look quite right. Try something like https://example.com",
+      "field": "content"
+    },
+    {
+      "label": "too much data",
+      "type": "text",
+      "fields": {
+        "content": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "status": "ok",
+      "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "renderError": "That’s too much data for one QR code. Shorten it, or choose a lower error-correction level."
+    },
+    {
+      "label": "wifi empty",
+      "type": "wifi",
+      "fields": {
+        "ssid": "",
+        "security": "WPA",
+        "password": "",
+        "hidden": false
+      },
+      "status": "empty",
+      "message": "Enter your network name (SSID).",
+      "field": "ssid"
+    },
+    {
+      "label": "wpa no password",
+      "type": "wifi",
+      "fields": {
+        "ssid": "Home",
+        "security": "WPA",
+        "password": "",
+        "hidden": false
+      },
+      "status": "empty",
+      "message": "Enter the WiFi password, or set security to “None”.",
+      "field": "password"
+    },
+    {
+      "label": "wpa short",
+      "type": "wifi",
+      "fields": {
+        "ssid": "Home",
+        "security": "WPA",
+        "password": "short",
+        "hidden": false
+      },
+      "status": "invalid",
+      "message": "WPA passwords are 8 to 63 characters long.",
+      "field": "password"
+    },
+    {
+      "label": "wpa 64 non-hex",
+      "type": "wifi",
+      "fields": {
+        "ssid": "Home",
+        "security": "WPA",
+        "password": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "hidden": false
+      },
+      "status": "invalid",
+      "message": "WPA passwords are 8 to 63 characters long.",
+      "field": "password"
+    },
+    {
+      "label": "wpa 64 hex",
+      "type": "wifi",
+      "fields": {
+        "ssid": "Home",
+        "security": "WPA",
+        "password": "abababababababababababababababababababababababababababababababab",
+        "hidden": false
+      },
+      "status": "ok",
+      "payload": "WIFI:T:WPA;S:Home;P:abababababababababababababababababababababababababababababababab;;",
+      "summary": "Home",
+      "hint": ""
+    },
+    {
+      "label": "wpa",
+      "type": "wifi",
+      "fields": {
+        "ssid": "Home",
+        "security": "WPA",
+        "password": "password123",
+        "hidden": false
+      },
+      "status": "ok",
+      "payload": "WIFI:T:WPA;S:Home;P:password123;;",
+      "summary": "Home",
+      "hint": ""
+    },
+    {
+      "label": "wep",
+      "type": "wifi",
+      "fields": {
+        "ssid": "Home",
+        "security": "WEP",
+        "password": "abcde",
+        "hidden": false
+      },
+      "status": "ok",
+      "payload": "WIFI:T:WEP;S:Home;P:abcde;;",
+      "summary": "Home",
+      "hint": ""
+    },
+    {
+      "label": "open",
+      "type": "wifi",
+      "fields": {
+        "ssid": "Cafe Free",
+        "security": "nopass",
+        "password": "",
+        "hidden": false
+      },
+      "status": "ok",
+      "payload": "WIFI:T:nopass;S:Cafe Free;;",
+      "summary": "Cafe Free",
+      "hint": ""
+    },
+    {
+      "label": "hidden",
+      "type": "wifi",
+      "fields": {
+        "ssid": "Secret",
+        "security": "WPA",
+        "password": "password123",
+        "hidden": true
+      },
+      "status": "ok",
+      "payload": "WIFI:T:WPA;S:Secret;P:password123;H:true;;",
+      "summary": "Secret",
+      "hint": ""
+    },
+    {
+      "label": "open hidden",
+      "type": "wifi",
+      "fields": {
+        "ssid": "Open Hidden",
+        "security": "nopass",
+        "password": "",
+        "hidden": true
+      },
+      "status": "ok",
+      "payload": "WIFI:T:nopass;S:Open Hidden;H:true;;",
+      "summary": "Open Hidden",
+      "hint": ""
+    },
+    {
+      "label": "wifi specials",
+      "type": "wifi",
+      "fields": {
+        "ssid": "My\\Net;A,B:C\"D",
+        "security": "WPA",
+        "password": "p\\a;s,s:w\"ord",
+        "hidden": false
+      },
+      "status": "ok",
+      "payload": "WIFI:T:WPA;S:My\\\\Net\\;A\\,B\\:C\\\"D;P:p\\\\a\\;s\\,s\\:w\\\"ord;;",
+      "summary": "My\\Net;A,B:C\"D",
+      "hint": ""
+    },
+    {
+      "label": "wifi spaces kept",
+      "type": "wifi",
+      "fields": {
+        "ssid": "  spaced  ",
+        "security": "WPA",
+        "password": " spaces in pw ",
+        "hidden": false
+      },
+      "status": "ok",
+      "payload": "WIFI:T:WPA;S:  spaced  ;P: spaces in pw ;;",
+      "summary": "  spaced  ",
+      "hint": ""
+    },
+    {
+      "label": "phone empty",
+      "type": "phone",
+      "fields": {
+        "phone": ""
+      },
+      "status": "empty",
+      "message": "Enter a phone number, including the country code if you can.",
+      "field": "phone"
+    },
+    {
+      "label": "phone intl",
+      "type": "phone",
+      "fields": {
+        "phone": "+1 (555) 123-4567"
+      },
+      "status": "ok",
+      "payload": "tel:+15551234567",
+      "summary": "+1 (555) 123-4567",
+      "hint": ""
+    },
+    {
+      "label": "phone dots",
+      "type": "phone",
+      "fields": {
+        "phone": "555.123.4567"
+      },
+      "status": "ok",
+      "payload": "tel:5551234567",
+      "summary": "555.123.4567",
+      "hint": ""
+    },
+    {
+      "label": "phone letters",
+      "type": "phone",
+      "fields": {
+        "phone": "call me"
+      },
+      "status": "invalid",
+      "message": "Phone numbers can only contain digits, spaces, +, -, ( ) and dots.",
+      "field": "phone"
+    },
+    {
+      "label": "phone short",
+      "type": "phone",
+      "fields": {
+        "phone": "12"
+      },
+      "status": "invalid",
+      "message": "That phone number looks too short.",
+      "field": "phone"
+    },
+    {
+      "label": "phone long",
+      "type": "phone",
+      "fields": {
+        "phone": "1234567890123456"
+      },
+      "status": "invalid",
+      "message": "That phone number looks too long (15 digits max).",
+      "field": "phone"
+    },
+    {
+      "label": "email empty",
+      "type": "email",
+      "fields": {
+        "email": "",
+        "subject": "",
+        "body": ""
+      },
+      "status": "empty",
+      "message": "Enter the email address messages should go to.",
+      "field": "email"
+    },
+    {
+      "label": "email bad",
+      "type": "email",
+      "fields": {
+        "email": "bad",
+        "subject": "",
+        "body": ""
+      },
+      "status": "invalid",
+      "message": "That email address doesn’t look right, e.g. name@example.com",
+      "field": "email"
+    },
+    {
+      "label": "email short tld",
+      "type": "email",
+      "fields": {
+        "email": "a@b.c",
+        "subject": "",
+        "body": ""
+      },
+      "status": "invalid",
+      "message": "That email address doesn’t look right, e.g. name@example.com",
+      "field": "email"
+    },
+    {
+      "label": "email plain",
+      "type": "email",
+      "fields": {
+        "email": "name@example.com",
+        "subject": "",
+        "body": ""
+      },
+      "status": "ok",
+      "payload": "mailto:name@example.com",
+      "summary": "name@example.com",
+      "hint": ""
+    },
+    {
+      "label": "email subject body",
+      "type": "email",
+      "fields": {
+        "email": "name@example.com",
+        "subject": "Hi & bye? 100%",
+        "body": "Line 1\nLine 2 ü #tag"
+      },
+      "status": "ok",
+      "payload": "mailto:name@example.com?subject=Hi%20%26%20bye%3F%20100%25&body=Line%201%0ALine%202%20%C3%BC%20%23tag",
+      "summary": "name@example.com",
+      "hint": ""
+    },
+    {
+      "label": "email body only",
+      "type": "email",
+      "fields": {
+        "email": "name@example.com",
+        "subject": "",
+        "body": "Only body"
+      },
+      "status": "ok",
+      "payload": "mailto:name@example.com?body=Only%20body",
+      "summary": "name@example.com",
+      "hint": ""
+    },
+    {
+      "label": "vcard empty",
+      "type": "vcard",
+      "fields": {
+        "first": "",
+        "last": "",
+        "phone": "",
+        "email": "",
+        "company": ""
+      },
+      "status": "empty",
+      "message": "Enter at least a first or last name.",
+      "field": "first"
+    },
+    {
+      "label": "vcard last only",
+      "type": "vcard",
+      "fields": {
+        "first": "",
+        "last": "Solo",
+        "phone": "",
+        "email": "",
+        "company": ""
+      },
+      "status": "ok",
+      "payload": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Solo;;;;\r\nFN:Solo\r\nEND:VCARD",
+      "summary": "Solo",
+      "hint": ""
+    },
+    {
+      "label": "vcard full specials",
+      "type": "vcard",
+      "fields": {
+        "first": "Jo;hn",
+        "last": "O\\Brien, Jr.",
+        "phone": "+44 20 7946 0958",
+        "email": "jo@example.co.uk",
+        "company": "Acme; Inc, \\ Co"
+      },
+      "status": "ok",
+      "payload": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:O\\\\Brien\\, Jr.;Jo\\;hn;;;\r\nFN:Jo\\;hn O\\\\Brien\\, Jr.\r\nORG:Acme\\; Inc\\, \\\\ Co\r\nTEL;TYPE=CELL:+442079460958\r\nEMAIL:jo@example.co.uk\r\nEND:VCARD",
+      "summary": "Jo;hn O\\Brien, Jr.",
+      "hint": ""
+    },
+    {
+      "label": "vcard unicode",
+      "type": "vcard",
+      "fields": {
+        "first": "Zoë",
+        "last": "Ångström",
+        "phone": "",
+        "email": "",
+        "company": "株式会社"
+      },
+      "status": "ok",
+      "payload": "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Ångström;Zoë;;;\r\nFN:Zoë Ångström\r\nORG:株式会社\r\nEND:VCARD",
+      "summary": "Zoë Ångström",
+      "hint": ""
+    },
+    {
+      "label": "vcard bad phone",
+      "type": "vcard",
+      "fields": {
+        "first": "A",
+        "last": "",
+        "phone": "x1",
+        "email": "",
+        "company": ""
+      },
+      "status": "invalid",
+      "message": "Phone numbers can only contain digits, spaces, +, -, ( ) and dots.",
+      "field": "phone"
+    },
+    {
+      "label": "vcard bad email",
+      "type": "vcard",
+      "fields": {
+        "first": "A",
+        "last": "",
+        "phone": "",
+        "email": "nope@",
+        "company": ""
+      },
+      "status": "invalid",
+      "message": "That email address doesn’t look right, e.g. name@example.com",
+      "field": "email"
+    }
+  ]
+}

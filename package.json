@@ -1,0 +1,21 @@
+{
+  "name": "quick-qr",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A QR code generator that runs entirely in the browser.",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "scripts": {
+    "test": "node --test \"tests/unit/*.test.js\"",
+    "test:browser": "playwright test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0",
+    "zxing-wasm": "^3.1.8"
+  }
+}
