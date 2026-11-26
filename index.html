@@ -15,9 +15,26 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <!--
+    Plain (non-module) scripts, run in this order by defer, so the page also
+    works when opened from file://. Each file exposes one global used by the
+    files after it:
+      1. qrcode.min.js  → qrcode    (QR library: computes the module grid)
+      2. qr-types.js    → QrTypes   (payloads and validation, pure)
+      3. render.js      → Render    (canvas drawing and SVG)
+      4. contrast.js    → Contrast  (color contrast checks, pure)
+      5. storage.js     → Store     (safe localStorage, history; uses QrTypes)
+      6. theme.js       → Theme     (theme switching; uses Store)
+      7. app.js         →           (page UI; uses all of the above)
+  -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="assets/js/qr-types.js" defer></script>
+  <script src="assets/js/render.js" defer></script>
+  <script src="assets/js/contrast.js" defer></script>
+  <script src="assets/js/storage.js" defer></script>
+  <script src="assets/js/theme.js" defer></script>
+  <script src="assets/js/app.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>

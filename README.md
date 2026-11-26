@@ -33,15 +33,24 @@ python -m http.server
 
 ## Offline use
 
-The QR library ([qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)) loads from cdnjs. To use the app offline, download [`qrcode.min.js`](https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js) into this folder and point the `<script>` tag in `index.html` to it.
+The QR library ([qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)) loads from cdnjs. To use the app offline, download [`qrcode.min.js`](https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js) into `assets/js/` and point the first `<script>` tag in `index.html` to `assets/js/qrcode.min.js`.
 
 ## Files
 
-| File         | Purpose                                                  |
-| ------------ | -------------------------------------------------------- |
-| `index.html` | Page markup                                              |
-| `style.css`  | Styles and the light and dark themes                     |
-| `app.js`     | Building the QR content, validation, rendering, history  |
+```
+index.html            Page markup and script load order
+assets/
+  css/style.css       Styles and the light and dark themes
+  js/
+    qr-types.js       Builds each type's QR content and validates input
+    render.js         Draws the QR code to a canvas and builds the SVG
+    contrast.js       Color contrast checks and warnings
+    storage.js        Safe browser storage and the history list
+    theme.js          Light and dark theme switching
+    app.js            Page UI: form, tabs, preview, actions, history
+tests/                Tests (coming soon)
+tools/                Helper scripts (coming soon)
+```
 
 ## Privacy
 
