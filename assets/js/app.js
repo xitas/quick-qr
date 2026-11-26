@@ -436,7 +436,7 @@
    * ------------------------------------------------------------ */
   libReady = Render.setupLibrary();
   if (!libReady) {
-    els.emptyText.textContent = 'Couldn’t load the QR library. Check your internet connection and reload.';
+    els.emptyText.textContent = 'Couldn’t load the QR code library, so codes can’t be created. Reload the page to try again.';
     setActionsEnabled(false);
   }
 

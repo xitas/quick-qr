@@ -1,0 +1,2 @@
+# Keep vendored files byte-identical to their upstream release.
+assets/vendor/** -text

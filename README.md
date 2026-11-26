@@ -31,10 +31,6 @@ python -m http.server
 - **GitHub Pages:** push the repo, open **Settings → Pages**, and deploy from your branch with the root folder `/`.
 - **Netlify:** drag the folder onto [app.netlify.com/drop](https://app.netlify.com/drop), or import the repo with no build command and `/` as the publish directory.
 
-## Offline use
-
-The QR library ([qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator)) loads from cdnjs. To use the app offline, download [`qrcode.min.js`](https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js) into `assets/js/` and point the first `<script>` tag in `index.html` to `assets/js/qrcode.min.js`.
-
 ## Files
 
 ```
@@ -48,6 +44,8 @@ assets/
     storage.js        Safe browser storage and the history list
     theme.js          Light and dark theme switching
     app.js            Page UI: form, tabs, preview, actions, history
+  vendor/qrcode-generator/
+                      The QR code library and its license
 tests/                Tests (coming soon)
 tools/                Helper scripts (coming soon)
 ```
@@ -55,6 +53,10 @@ tools/                Helper scripts (coming soon)
 ## Privacy
 
 History is stored in your browser's `localStorage` and never leaves your device. It includes WiFi passwords in plain text, so use **Clear history** on shared computers.
+
+## Credits
+
+QR codes are generated with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT License), bundled in `assets/vendor/qrcode-generator/`. The page makes no requests to other sites.
 
 ## License
 

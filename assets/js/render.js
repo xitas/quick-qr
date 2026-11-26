@@ -1,6 +1,6 @@
 /* ============================================================
    Quick QR — render.js
-   Uses the qrcode-generator library (global `qrcode`) only to compute
+   Uses the bundled qrcode-generator library (global `qrcode`) only to compute
    the QR module grid. All drawing (canvas + SVG) is done here so colors,
    size and quiet zone are fully under our control.
    The matrix and SVG parts don't touch document or window; drawToCanvas
