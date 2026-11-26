@@ -46,3 +46,9 @@ The QR library ([qrcode-generator](https://github.com/kazuhikoarase/qrcode-gener
 ## Privacy
 
 History is stored in your browser's `localStorage` and never leaves your device. It includes WiFi passwords in plain text, so use **Clear history** on shared computers.
+
+## License
+
+Quick QR is free for personal use and any other non-commercial use. Commercial use needs permission first. To ask about commercial use, [open a GitHub issue](https://github.com/xitas/quick-qr/issues).
+
+The full terms are in [`LICENSE`](LICENSE) (PolyForm Noncommercial License 1.0.0).
