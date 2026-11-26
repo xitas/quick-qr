@@ -7,7 +7,16 @@
 var QrTypes = (() => {
   'use strict';
 
-  const truncate = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+  // Split into what people see as single characters, so an emoji or an accented
+  // letter is never cut in half. Falls back to code points without Intl.Segmenter.
+  const segmenter = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  const graphemes = (s) => (segmenter ? Array.from(segmenter.segment(s), (x) => x.segment) : Array.from(s));
+
+  // Shorten to at most n visible characters, ending with … when cut.
+  function truncate(s, n) {
+    const chars = graphemes(s);
+    return chars.length > n ? chars.slice(0, n - 1).join('') + '…' : s;
+  }
 
   /* ------------------------------------------------------------
    * Escaping & validation helpers
@@ -21,6 +30,16 @@ var QrTypes = (() => {
     s.replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\r\n|\r|\n/g, '\\n');
 
   const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/;
+
+  // mailto: addresses (RFC 6068): percent-encode everything except unreserved
+  // characters and the "some-delims" the RFC allows, so ? & % # can't end the
+  // address early or start the query part.
+  const encodeMailtoPart = (s) => encodeURIComponent(s)
+    .replace(/%(24|2B|2C|3B|3A)/gi, (m) => decodeURIComponent(m));
+  function encodeMailtoAddress(address) {
+    const at = address.lastIndexOf('@');
+    return encodeMailtoPart(address.slice(0, at)) + '@' + encodeMailtoPart(address.slice(at + 1));
+  }
 
   // Returns an error message, or null if the phone number looks usable.
   function phoneError(raw) {
@@ -46,6 +65,14 @@ var QrTypes = (() => {
     const hostOk = host && (host === 'localhost' || (/\./.test(host) && !/^\.|\.$|\.\./.test(host)));
     if (!hostOk) return 'That URL doesn’t look quite right. Try something like https://example.com';
     return null;
+  }
+
+  // WiFi payload. History leaves the password out unless the user asks to keep it.
+  function wifiPayload(f, { includePassword = true } = {}) {
+    let payload = `WIFI:T:${f.security};S:${escapeWifi(f.ssid)};`;
+    if (includePassword && f.security !== 'nopass') payload += `P:${escapeWifi(f.password || '')};`;
+    if (f.hidden) payload += 'H:true;';
+    return payload + ';';
   }
 
   // Result constructors used by every type builder.
@@ -91,11 +118,7 @@ var QrTypes = (() => {
             return invalid('password', 'WPA passwords are 8 to 63 characters long.');
           }
         }
-        let payload = `WIFI:T:${f.security};S:${escapeWifi(f.ssid)};`;
-        if (secured) payload += `P:${escapeWifi(f.password)};`;
-        if (f.hidden) payload += 'H:true;';
-        payload += ';';
-        return ok(payload, truncate(f.ssid, 80));
+        return ok(wifiPayload(f), truncate(f.ssid, 80));
       },
     },
 
@@ -119,7 +142,7 @@ var QrTypes = (() => {
         const params = [];
         if (f.subject.trim()) params.push('subject=' + encodeURIComponent(f.subject.trim()));
         if (f.body.trim()) params.push('body=' + encodeURIComponent(f.body.trim()));
-        return ok(`mailto:${address}${params.length ? '?' + params.join('&') : ''}`, address);
+        return ok(`mailto:${encodeMailtoAddress(address)}${params.length ? '?' + params.join('&') : ''}`, address);
       },
     },
 
@@ -138,6 +161,10 @@ var QrTypes = (() => {
         if (email && !EMAIL_RE.test(email)) {
           return invalid('email', 'That email address doesn’t look right, e.g. name@example.com');
         }
+        // ; and , separate values in a vCard and break some scanners even when escaped.
+        if (/[;,]/.test(email)) {
+          return invalid('email', 'Email addresses in a contact card can’t contain ; or ,');
+        }
         const fullName = [first, last].filter(Boolean).join(' ');
         const lines = [
           'BEGIN:VCARD',
@@ -147,7 +174,7 @@ var QrTypes = (() => {
         ];
         if (f.company.trim()) lines.push(`ORG:${escapeVCard(f.company.trim())}`);
         if (phone) lines.push(`TEL;TYPE=CELL:${normalisePhone(phone)}`);
-        if (email) lines.push(`EMAIL:${email}`);
+        if (email) lines.push(`EMAIL:${escapeVCard(email)}`);
         lines.push('END:VCARD');
         return ok(lines.join('\r\n'), truncate(fullName, 80));
       },
@@ -159,6 +186,9 @@ var QrTypes = (() => {
     escapeWifi,
     escapeVCard,
     EMAIL_RE,
+    encodeMailtoAddress,
+    wifiPayload,
+    graphemes,
     phoneError,
     normalisePhone,
     urlError,

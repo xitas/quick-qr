@@ -183,19 +183,77 @@ describe('vCard', () => {
   });
 });
 
-describe('known bugs', () => {
-  test('summaries are cut without splitting an emoji in half', { todo: 'truncate() slices UTF-16 code units' }, () => {
-    const summary = build('text', { content: 'a'.repeat(78) + '😀😀' }).summary;
+describe('shortened summaries (fixed bug: emoji were cut in half)', () => {
+  test('summaries are cut by visible characters, never splitting an emoji', () => {
+    // 80 visible characters fit as they are (this used to be cut mid-emoji).
+    assert.equal(build('text', { content: 'a'.repeat(78) + '😀😀' }).summary, 'a'.repeat(78) + '😀😀');
+    // 81 are cut to 79 plus the ellipsis.
+    const summary = build('text', { content: 'a'.repeat(78) + '😀😀😀' }).summary;
     assert.equal(summary.isWellFormed(), true);
+    assert.equal(summary, 'a'.repeat(78) + '😀…');
   });
 
-  test('email addresses with ? or & do not break the mailto: link', { todo: 'the address is not encoded, and EMAIL_RE allows ? and &' }, () => {
-    const res = build('email', { email: 'a?b@example.com', subject: 'Hi' });
-    assert.equal(res.status === 'invalid' || !res.payload.startsWith('mailto:a?b'), true);
+  test('joined emoji (family, flags, skin tones) stay whole', () => {
+    for (const emoji of ['👨‍👩‍👧', '🇵🇰', '👍🏽', 'é']) {
+      const summary = QrTypes.truncate('a'.repeat(78) + emoji + 'bb', 80);
+      assert.equal(summary, 'a'.repeat(78) + emoji + '…', emoji);
+    }
+    assert.equal(QrTypes.truncate('short 😀', 80), 'short 😀');
   });
 
-  test('vCard EMAIL values are escaped like other text values', { todo: 'EMAIL is written without escapeVCard, and EMAIL_RE allows ; and ,' }, () => {
-    const res = build('vcard', { first: 'A', email: 'a;b@example.com' });
-    assert.equal(res.status === 'invalid' || res.payload.includes('EMAIL:a\\;b@example.com'), true);
+  test('without Intl.Segmenter it still never splits a surrogate pair', () => {
+    const vm = require('node:vm');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const context = vm.createContext({ Intl: {}, URL, encodeURIComponent, decodeURIComponent });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'js', 'qr-types.js'), 'utf8'), context);
+    const summary = context.QrTypes.truncate('a'.repeat(78) + '😀😀😀', 80);
+    assert.equal(summary, 'a'.repeat(78) + '😀…');
+  });
+});
+
+describe('email addresses in mailto: links (fixed bug: ? and & broke the link)', () => {
+  test('? & % # and spaces are percent-encoded; allowed characters are kept', () => {
+    assert.equal(build('email', { email: 'a?b@example.com', subject: 'Hi' }).payload, 'mailto:a%3Fb@example.com?subject=Hi');
+    assert.equal(build('email', { email: 'a&b@example.com' }).payload, 'mailto:a%26b@example.com');
+    assert.equal(build('email', { email: 'a%b@example.com' }).payload, 'mailto:a%25b@example.com');
+    assert.equal(build('email', { email: 'a#b@example.com' }).payload, 'mailto:a%23b@example.com');
+    assert.equal(build('email', { email: 'first.last+tag@example.com' }).payload, 'mailto:first.last+tag@example.com');
+    assert.equal(build('email', { email: "o'neil!x@example.com" }).payload, "mailto:o'neil!x@example.com");
+  });
+
+  test('a mailto parser gets back exactly the address and the subject', () => {
+    for (const email of ['a?b@example.com', 'a&subject=x@example.com', 'a%41b@example.com', 'a#b@example.com', 'zoë@exämple.com']) {
+      const { payload } = build('email', { email, subject: 'Q&A?' });
+      const url = new URL(payload);
+      assert.equal(decodeURIComponent(url.pathname), email);
+      assert.equal(url.searchParams.get('subject'), 'Q&A?');
+      assert.equal([...url.searchParams.keys()].join(), 'subject');
+    }
+  });
+});
+
+describe('email addresses in vCards (fixed bug: EMAIL was not escaped)', () => {
+  test('addresses with ; or , are rejected on the email field', () => {
+    for (const email of ['a;b@example.com', 'a,b@example.com']) {
+      const res = build('vcard', { first: 'A', email });
+      assert.equal(res.status, 'invalid', email);
+      assert.equal(res.field, 'email');
+      assert.equal(res.message, 'Email addresses in a contact card can’t contain ; or ,');
+    }
+  });
+
+  test('the EMAIL value is escaped like other vCard text', () => {
+    const res = build('vcard', { first: 'A', email: 'a\\b@example.com' });
+    assert.match(res.payload, /\r\nEMAIL:a\\\\b@example\.com\r\n/);
+  });
+});
+
+describe('WiFi payload without the password (for history)', () => {
+  test('wifiPayload leaves out P: when asked, and keeps everything else', () => {
+    const f = { ssid: 'My;Net', security: 'WPA', password: 'secret123', hidden: true };
+    assert.equal(QrTypes.wifiPayload(f), 'WIFI:T:WPA;S:My\\;Net;P:secret123;H:true;;');
+    assert.equal(QrTypes.wifiPayload(f, { includePassword: false }), 'WIFI:T:WPA;S:My\\;Net;H:true;;');
+    assert.equal(QrTypes.wifiPayload({ ...f, security: 'nopass' }), 'WIFI:T:nopass;S:My\\;Net;H:true;;');
   });
 });

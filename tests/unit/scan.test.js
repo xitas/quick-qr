@@ -116,7 +116,7 @@ describe('data near the maximum length', () => {
   });
 });
 
-describe('the full size range, 128 to 1024 px', () => {
+describe('the full size range, 128 to 1024 px (fixed bugs: uneven modules, no density warning)', () => {
   // Lengths chosen to give small, medium, dense and maximum versions at level M.
   const LENGTHS = [20, 150, 500, 1200, CAPACITY.M];
   const results = [];
@@ -127,11 +127,13 @@ describe('the full size range, 128 to 1024 px', () => {
       const qr = Render.createQr(payload, 'M');
       const n = qr.getModuleCount();
       for (const size of SIZES) {
-        const px = canvasPixels(qr, size);
+        const canvas = fakeCanvas();
+        const box = Render.drawToCanvas(canvas, qr, size, '#000000', '#ffffff');
+        const px = { data: canvas.data, width: canvas.width, height: canvas.height };
         results.push({
-          len, n, size,
-          cell: size / (n + QZ * 2),
-          even: size % (n + QZ * 2) === 0,
+          len, n, size, box,
+          // The app shows the density warning exactly when this is true.
+          warned: box.module < Render.MIN_SCAN_MODULE,
           zxing: (await decodeZXing(px)) === payload,
           jsqr: decodeJsQR(px) === payload,
         });
@@ -140,39 +142,57 @@ describe('the full size range, 128 to 1024 px', () => {
   });
 
   const describeFailures = (list) =>
-    list.map((r) => `${r.len} chars (${r.n} modules) at ${r.size}px = ${r.cell.toFixed(2)} px/module`).join('\n');
+    list.map((r) => `${r.len} chars (${r.n} modules) at ${r.size}px = ${r.box.even ? r.box.module : r.box.module.toFixed(2)} px/module`).join('\n');
 
-  test('ZXing reads every code whose modules are at least 2.5 px', () => {
-    const failed = results.filter((r) => r.cell >= 2.5 && !r.zxing);
+  test('every code with modules of 1 px or more scans with both readers', () => {
+    const failed = results.filter((r) => r.box.even && !(r.zxing && r.jsqr));
     assert.equal(failed.length, 0, describeFailures(failed));
   });
 
-  test('both readers read small codes at every size', () => {
-    const failed = results.filter((r) => r.len <= 150 && !(r.zxing && r.jsqr));
+  test('every code the app does not warn about scans with both readers', () => {
+    const failed = results.filter((r) => !r.warned && !(r.zxing && r.jsqr));
     assert.equal(failed.length, 0, describeFailures(failed));
+  });
+
+  test('every code that does not scan gets the density warning', () => {
+    const failed = results.filter((r) => !(r.zxing && r.jsqr) && !r.warned);
+    assert.equal(failed.length, 0, 'Unscannable with no warning:\n' + describeFailures(failed));
+    // The only failures left are modules under 1 px, which can't be drawn evenly at all.
+    for (const r of results.filter((x) => !(x.zxing && x.jsqr))) assert.equal(r.box.even, false, describeFailures([r]));
+  });
+
+  test('the sizes that used to fail with jsQR now scan with both readers', async () => {
+    // 1200 chars at 288 px (2 px modules) and the maximum length at 960 px (5 px modules).
+    for (const [len, size] of [[1200, 288], [CAPACITY.M, 960], [500, 352], [CAPACITY.M, 400], [1200, 800]]) {
+      const payload = text(len);
+      const d = await decodeBoth(canvasPixels(Render.createQr(payload, 'M'), size));
+      assert.equal(d.jsqr, payload, `jsQR ${len}@${size}`);
+      assert.equal(d.zxing, payload, `ZXing ${len}@${size}`);
+    }
+  });
+
+  test('the suggested size fixes the warning and scans', async () => {
+    for (const len of [500, 1200, CAPACITY.M]) {
+      const payload = text(len);
+      const qr = Render.createQr(payload, 'M');
+      const size = Render.sizeForModule(qr.getModuleCount());
+      assert.ok(Render.layout(qr.getModuleCount(), size).module >= 3);
+      await assertScans(payload, { size, svg: false });
+    }
   });
 
   test('canvas and SVG both scan at the smallest and largest sizes', async () => {
     for (const size of [128, 1024]) await assertScans('https://example.com/size-check', { size });
   });
+});
 
-  test('every size and length the app allows either scans or shows a warning', { todo: 'dense codes at small sizes have modules under ~1.5 px and the app gives no warning' }, () => {
-    const failed = results.filter((r) => !r.zxing);
-    assert.equal(failed.length, 0, 'Unscannable with no warning:\n' + describeFailures(failed));
-  });
-
-  test('jsQR reads dense codes at every size where modules are 2 px or more', { todo: 'uneven module widths (rounding) break jsQR on dense codes; even sizes scan fine' }, () => {
-    const failed = results.filter((r) => r.cell >= 2 && !r.jsqr);
-    assert.equal(failed.length, 0, describeFailures(failed));
-  });
-
-  test('sizes that divide evenly scan with both readers (shows the rounding is the cause)', async () => {
-    const payload = text(CAPACITY.M);
-    const qr = Render.createQr(payload, 'M');
-    for (const k of [2, 3, 5]) {
-      const d = await decodeBoth(canvasPixels(qr, (177 + QZ * 2) * k));
-      assert.equal(d.jsqr, payload, `${k} px/module`);
-      assert.equal(d.zxing, payload, `${k} px/module`);
-    }
+describe('history thumbnails', () => {
+  test('a WiFi thumbnail saved without the password scans as the network without it', async () => {
+    const payload = QrTypes.wifiPayload({ ssid: 'Home', security: 'WPA', password: 'hunter2pass', hidden: false }, { includePassword: false });
+    const canvas = fakeCanvas();
+    Render.drawToCanvas(canvas, Render.createQr(payload, 'M'), 128, '#000000', '#ffffff');
+    const d = await decodeBoth({ data: canvas.data, width: 128, height: 128 });
+    assert.equal(d.zxing, 'WIFI:T:WPA;S:Home;;');
+    assert.equal(d.jsqr, 'WIFI:T:WPA;S:Home;;');
   });
 });

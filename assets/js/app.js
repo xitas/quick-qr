@@ -52,14 +52,21 @@
     empty: $('#previewEmpty'),
     emptyText: $('#previewEmptyText'),
     sizeNote: $('#sizeNote'),
+    capacity: $('#capacity'),
+    capacityBar: $('#capacityBar'),
+    capacityText: $('#capacityText'),
+    density: $('#densityWarning'),
+    densityFix: $('#densityFix'),
     btnPng: $('#downloadPng'),
     btnSvg: $('#downloadSvg'),
     btnCopy: $('#copyImage'),
     status: $('#actionStatus'),
     historyList: $('#historyList'),
     historyEmpty: $('#historyEmpty'),
+    historyNote: $('#historyNote'),
+    rememberWifi: $('#rememberWifi'),
     clearHistory: $('#clearHistory'),
-    themeToggle: $('#themeToggle'),
+    themeSwitch: $('#themeSwitch'),
     wifiSecurity: $('#wifi-security'),
     wifiPassword: $('#wifi-password'),
     togglePassword: $('#togglePassword'),
@@ -151,7 +158,7 @@
       try {
         qr = Render.createQr(res.payload, state.ecl);
       } catch {
-        res = QrTypes.invalid(null, 'That’s too much data for one QR code. Shorten it, or choose a lower error-correction level.');
+        res = QrTypes.invalid(null, Render.tooMuchDataMessage(res.payload, state.ecl));
       }
     }
 
@@ -168,20 +175,47 @@
         ? 'Fix the highlighted input to see your code'
         : 'Your QR code will appear here';
       els.sizeNote.textContent = '';
+      els.capacity.hidden = true;
+      showDensity(false);
       return;
     }
 
-    Render.drawToCanvas(els.canvas, qr, state.size, state.fg, state.bg);
+    const box = Render.drawToCanvas(els.canvas, qr, state.size, state.fg, state.bg);
     els.canvas.classList.toggle('upscaled', state.size < 320);
     els.canvas.setAttribute('aria-label', `QR code for ${TYPES[state.type].label}: ${res.summary}`);
     const n = qr.getModuleCount();
-    els.sizeNote.textContent = `${state.size} × ${state.size} px · ${n} × ${n} modules`;
+    const perModule = box.even ? `${box.module} px per module` : 'modules under 1 px';
+    els.sizeNote.textContent = `${state.size} × ${state.size} px · ${perModule}`;
+    showCapacity(res.payload, n);
+    showDensity(box.module < Render.MIN_SCAN_MODULE, Render.sizeForModule(n));
     state.current = { qr, payload: res.payload, summary: res.summary, fields };
 
     if (!fromHistory) saveHistoryLater();
   }
 
   const renderDebounced = debounce(render, INPUT_DEBOUNCE_MS);
+
+  // How full the code is at the current error correction level.
+  function showCapacity(payload, count) {
+    const { percent } = Render.capacity(payload, state.ecl);
+    els.capacityBar.style.width = `${percent}%`;
+    els.capacityText.textContent = `Using ${percent}% · version ${Render.versionOf(count)} · ${count} × ${count} modules`;
+    els.capacity.hidden = false;
+  }
+
+  // Warn when modules come out too small to scan reliably, and offer the
+  // smallest size that fixes it (fixSize is null if no allowed size does).
+  function showDensity(tooDense, fixSize = null) {
+    const text = tooDense
+      ? 'This code is too dense for this size and may not scan. Use a larger size or less data.'
+      : '';
+    if (els.density.textContent !== text) els.density.textContent = text;
+    els.densityFix.hidden = !(tooDense && fixSize);
+    if (tooDense && fixSize) {
+      els.densityFix.textContent = `Use ${fixSize} px`;
+      els.densityFix.dataset.size = String(fixSize);
+    }
+  }
 
   /* ------------------------------------------------------------
    * 6. Type tabs (click + arrow-key navigation)
@@ -244,6 +278,10 @@
 
   // Panel inputs are debounced (typing); appearance controls render immediately.
   function onFormChange(e) {
+    if (e.target === els.rememberWifi) {
+      if (e.type === 'change') setRememberWifi(els.rememberWifi.checked);
+      return;
+    }
     if (e.target === els.wifiSecurity) syncWifiSecurity();
     if (e.target.closest('[role="tabpanel"]')) {
       renderDebounced();
@@ -255,6 +293,30 @@
   els.form.addEventListener('input', onFormChange);
   els.form.addEventListener('change', onFormChange);
   els.form.addEventListener('submit', (e) => e.preventDefault());
+
+  // Turning the option off also removes passwords that are already saved.
+  function setRememberWifi(on) {
+    Store.setRememberWifiPasswords(on);
+    if (on) {
+      announce('WiFi passwords will be saved in history');
+      return;
+    }
+    state.draftId = null;
+    const removed = Store.removeSavedWifiPasswords(thumbFor);
+    renderHistory();
+    announce(removed ? 'Saved WiFi passwords were removed from history' : 'WiFi passwords won’t be saved in history');
+  }
+
+  els.densityFix.addEventListener('click', () => {
+    const size = Number(els.densityFix.dataset.size);
+    if (!size) return;
+    els.size.value = size;
+    readCustomization();
+    render();
+    // The button hides itself, so move focus to the size slider it changed.
+    els.size.focus();
+    announce(`Size set to ${size} px`);
+  });
 
   els.togglePassword.addEventListener('click', () => {
     const show = els.wifiPassword.type === 'password';
@@ -281,8 +343,12 @@
     statusTimer = setTimeout(() => { els.status.textContent = ''; }, 3000);
   }
 
+  // Time stamp in the user's local time, e.g. qr-text-2026-01-16-03-30-00.png
   function fileName(ext) {
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    const d = new Date();
+    const pad = (v) => String(v).padStart(2, '0');
+    const stamp = [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate()),
+      pad(d.getHours()), pad(d.getMinutes()), pad(d.getSeconds())].join('-');
     return `qr-${state.type}-${stamp}.${ext}`;
   }
 
@@ -294,7 +360,9 @@
     document.body.append(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    // Firefox can start reading the file a moment after the click, so keep the
+    // URL alive for a while instead of revoking it straight away.
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
 
   const canvasBlob = () => new Promise((resolve, reject) => {
@@ -343,25 +411,27 @@
    *    instead of filling history with every keystroke. Switching type,
    *    clearing the input, downloading or copying starts a new entry.
    * ------------------------------------------------------------ */
+  // Thumbnail for a history entry, in the entry's own colors.
+  function thumbFor(payload, { fg, bg, ecl }) {
+    const thumbCanvas = document.createElement('canvas');
+    Render.drawToCanvas(thumbCanvas, Render.createQr(payload, ecl), THUMB_SIZE, fg, bg);
+    return thumbCanvas.toDataURL('image/png');
+  }
+
   function saveHistoryNow() {
     const cur = state.current;
     if (!cur) return;
 
-    const thumbCanvas = document.createElement('canvas');
-    Render.drawToCanvas(thumbCanvas, cur.qr, THUMB_SIZE, state.fg, state.bg);
-
-    const entry = {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      key: JSON.stringify([state.type, cur.payload, state.fg, state.bg, state.size, state.ecl]),
+    const entry = Store.makeEntry({
       type: state.type,
+      payload: cur.payload,
+      summary: cur.summary,
       fields: cur.fields,
       fg: state.fg,
       bg: state.bg,
       size: state.size,
       ecl: state.ecl,
-      summary: cur.summary,
-      thumb: thumbCanvas.toDataURL('image/png'),
-    };
+    }, { rememberWifiPasswords: Store.rememberWifiPasswords(), thumbFor });
 
     const saved = Store.addToHistory(entry, state.draftId);
     state.draftId = entry.id;
@@ -421,12 +491,19 @@
     renderDebounced.cancel();
     render({ fromHistory: true });
     announce('Loaded from history');
+
+    // The password was left out of history: fill in the rest and ask for it.
+    if (entry.type === 'wifi' && entry.fields.security !== 'nopass' && !entry.fields.password) {
+      showFormMessage({ status: 'empty', field: 'password', message: 'The password wasn’t saved. Type it again.' });
+      els.wifiPassword.focus();
+    }
   }
 
   els.clearHistory.addEventListener('click', () => {
     saveHistoryLater.cancel();
     Store.clearHistory();
     state.draftId = null;
+    els.historyNote.textContent = '';
     renderHistory([]);
     announce('History cleared');
   });
@@ -440,7 +517,16 @@
     setActionsEnabled(false);
   }
 
-  Theme.init(els.themeToggle);
+  Theme.init(els.themeSwitch);
+
+  // Passwords saved by older versions (or while the option was on) are removed
+  // unless the user has chosen to keep them. This only happens once, so the
+  // note only shows once.
+  els.rememberWifi.checked = Store.rememberWifiPasswords();
+  if (libReady && !els.rememberWifi.checked && Store.removeSavedWifiPasswords(thumbFor)) {
+    els.historyNote.textContent = 'For your privacy, saved WiFi passwords were removed from history.';
+  }
+
   readCustomization();
   syncWifiSecurity();
   renderHistory();

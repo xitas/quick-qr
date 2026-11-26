@@ -102,28 +102,26 @@ for (const mode of ['file', 'http']) {
       expect(await page.evaluate(() => localStorage.getItem('quickqr-history'))).toBeNull();
     });
 
-    test('theme switch works and the choice is remembered', async ({ page }) => {
+    test('theme choice is remembered across reloads', async ({ page }) => {
       await page.emulateMedia({ colorScheme: 'light' });
       await openApp(page, mode);
-      const toggle = page.locator('#themeToggle');
       const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-      await expect(toggle).toHaveAttribute('aria-label', 'Switch to dark mode');
       const lightBg = await bg();
 
-      await toggle.click();
+      await page.getByRole('radio', { name: 'Dark theme' }).check();
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-      await expect(toggle).toHaveAttribute('aria-label', 'Switch to light mode');
       // The body fades between themes, so wait for the transition to finish.
       await expect.poll(bg).not.toBe(lightBg);
       expect(await page.evaluate(() => localStorage.getItem('quickqr-theme'))).toBe('dark');
 
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-      await expect(toggle).toHaveAttribute('aria-label', 'Switch to light mode');
+      await expect(page.getByRole('radio', { name: 'Dark theme' })).toBeChecked();
 
-      await toggle.click();
+      await page.getByRole('radio', { name: /System theme/ }).check();
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+      await expect(page.getByRole('radio', { name: /System theme/ })).toBeChecked();
       await expect.poll(bg).toBe(lightBg);
     });
 

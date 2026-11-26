@@ -1,41 +1,56 @@
 /* ============================================================
    Quick QR — theme.js
-   Light / dark theme switching (remembers the user's choice).
-   The saved theme is first applied by the inline script in index.html's
-   <head>, so there's no flash of the wrong theme before this file runs.
+   System / Light / Dark theme switch. System is the default and follows the
+   device setting live. The choice is saved under quickqr-theme as "light" or
+   "dark"; System removes the key, so choices saved by older versions still work.
+   The inline script in index.html's <head> applies the theme before first
+   paint; this file keeps it up to date afterwards.
    Depends on: Store
    Exposes: Theme
    ============================================================ */
 var Theme = (() => {
   'use strict';
 
-  let button = null;
+  const CHOICES = ['system', 'light', 'dark'];
   let darkQuery = null;
+  let radios = [];
 
-  const effectiveTheme = () =>
-    document.documentElement.dataset.theme || (darkQuery.matches ? 'dark' : 'light');
-
-  function updateButton() {
-    const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
-    button.setAttribute('aria-label', `Switch to ${next} mode`);
-    button.title = `Switch to ${next} mode`;
+  function savedChoice() {
+    const t = Store.get(Store.KEYS.theme);
+    return t === 'light' || t === 'dark' ? t : 'system';
   }
 
-  function toggle() {
-    const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    Store.set(Store.KEYS.theme, next);
-    updateButton();
+  const resolve = (choice) =>
+    (choice === 'system' ? (darkQuery && darkQuery.matches ? 'dark' : 'light') : choice);
+
+  // Set the active theme on <html>, and keep color-scheme and theme-color in step.
+  function apply(choice) {
+    const theme = resolve(choice);
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.dataset.themeChoice = choice;
+    const scheme = document.querySelector('meta[name="color-scheme"]');
+    if (scheme) scheme.content = theme;
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor && themeColor.dataset[theme]) themeColor.content = themeColor.dataset[theme];
+    radios.forEach((r) => { r.checked = r.value === choice; });
   }
 
-  // Wire up the toggle button and keep its label in sync with the system theme.
-  function init(toggleButton) {
-    button = toggleButton;
+  function choose(choice) {
+    if (!CHOICES.includes(choice)) return;
+    if (choice === 'system') Store.remove(Store.KEYS.theme);
+    else Store.set(Store.KEYS.theme, choice);
+    apply(choice);
+  }
+
+  // Wire up the radio buttons (name="theme") inside `group`.
+  function init(group) {
+    radios = Array.from(group.querySelectorAll('input[name="theme"]'));
     darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    button.addEventListener('click', toggle);
-    darkQuery.addEventListener('change', updateButton);
-    updateButton();
+    radios.forEach((r) => r.addEventListener('change', () => { if (r.checked) choose(r.value); }));
+    darkQuery.addEventListener('change', () => { if (savedChoice() === 'system') apply('system'); });
+    apply(savedChoice());
   }
 
-  return { init, effectiveTheme };
+  return { init, choose, savedChoice, resolve };
 })();

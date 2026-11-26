@@ -9,10 +9,12 @@ A simple QR code generator that runs entirely in your browser. Nothing you type 
 - **QR types:** text or URL, WiFi, phone number, email and contact card (vCard)
 - **Live preview** that updates as you type
 - **Customization:** foreground and background colors, size from 128 to 1024 px, and error correction level (L, M, Q or H)
+- **Capacity meter:** shows how full the code is, its version and its number of modules
 - **Export:** download as PNG or SVG, or copy the image to the clipboard
-- **History:** the last 10 codes are saved in your browser; click one to reload it
-- **Checks:** inline messages for invalid input, and a warning when colors have too little contrast to scan
-- **Light and dark mode**, keyboard navigation and screen-reader labels
+- **History:** the last 10 codes are saved in your browser; click one to reload it. WiFi passwords are left out unless you choose to keep them
+- **Checks:** inline messages for invalid input, a warning when colors have too little contrast, and a warning (with a one-click fix) when the code is too dense for its size to scan
+- **Crisp output:** every module is a whole number of pixels, so codes scan reliably at any size
+- **System, light and dark themes** in a calm monochrome style, keyboard navigation and screen-reader labels
 
 ## Run locally
 
@@ -79,7 +81,7 @@ GitHub Actions runs all of this on every push and pull request. See [`.github/wo
 
 ## Privacy
 
-History is stored in your browser's `localStorage` and never leaves your device. It includes WiFi passwords in plain text, so use **Clear history** on shared computers.
+History is stored in your browser's `localStorage` and never leaves your device. WiFi passwords are not saved in history unless you turn on **Remember WiFi passwords in history** in the WiFi tab. Passwords saved by earlier versions are removed automatically. Use **Clear history** on shared computers.
 
 ## Credits
 

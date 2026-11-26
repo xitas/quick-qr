@@ -2,6 +2,7 @@
    Quick QR — storage.js
    Safe localStorage wrapper and history read/write.
    The keys must not change, or people lose their saved theme and history.
+   Saved data is untrusted: anything that doesn't look exactly right is skipped.
    Depends on: QrTypes
    Exposes: Store
    ============================================================ */
@@ -11,6 +12,7 @@ var Store = (() => {
   const KEYS = {
     theme: 'quickqr-theme',
     history: 'quickqr-history',
+    rememberWifi: 'quickqr-remember-wifi-passwords',
   };
   const HISTORY_LIMIT = 10;
 
@@ -19,16 +21,62 @@ var Store = (() => {
   const set = (key, value) => { try { localStorage.setItem(key, value); return true; } catch { return false; } };
   const remove = (key) => { try { localStorage.removeItem(key); } catch { /* ignore */ } };
 
-  // Saved data is untrusted: keep only entries of a known type with a PNG thumbnail.
+  // WiFi passwords are kept out of history unless the user turns this on.
+  const rememberWifiPasswords = () => get(KEYS.rememberWifi) === '1';
+  const setRememberWifiPasswords = (on) => (on ? set(KEYS.rememberWifi, '1') : remove(KEYS.rememberWifi));
+
+  const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const isColor = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+
+  // An own-property check, so names like "constructor" or "toString" aren't types.
+  const isKnownType = (t) => typeof t === 'string' && Object.prototype.hasOwnProperty.call(QrTypes.TYPES, t);
+
+  function isValidEntry(e) {
+    return isPlainObject(e) &&
+      isKnownType(e.type) &&
+      typeof e.id === 'string' &&
+      typeof e.key === 'string' &&
+      typeof e.summary === 'string' &&
+      isPlainObject(e.fields) &&
+      isColor(e.fg) && isColor(e.bg) &&
+      Number.isFinite(e.size) &&
+      ['L', 'M', 'Q', 'H'].includes(e.ecl) &&
+      typeof e.thumb === 'string' && e.thumb.startsWith('data:image/png');
+  }
+
   function loadHistory() {
     try {
       const list = JSON.parse(get(KEYS.history) || '[]');
-      return Array.isArray(list)
-        ? list.filter((e) => e && QrTypes.TYPES[e.type] && typeof e.thumb === 'string' && e.thumb.startsWith('data:image/png'))
-        : [];
+      return Array.isArray(list) ? list.filter(isValidEntry) : [];
     } catch {
       return [];
     }
+  }
+
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  // Build a history entry. Unless rememberWifiPasswords is on, a WiFi password is
+  // left out of the saved fields, the duplicate key and the thumbnail (which is
+  // drawn from a payload without the password). `thumbFor(payload, code)` draws
+  // it in the code's own colors and error correction level.
+  function makeEntry(code, { rememberWifiPasswords: remember = false, thumbFor, id = newId() }) {
+    const { type, payload, summary, fg, bg, size, ecl } = code;
+    const fields = { ...code.fields };
+    let keyPayload = payload;
+    let passwordOmitted = false;
+    if (type === 'wifi' && !remember) {
+      passwordOmitted = fields.security !== 'nopass' && !!fields.password;
+      delete fields.password;
+      keyPayload = QrTypes.wifiPayload(fields, { includePassword: false });
+    }
+    const entry = {
+      id,
+      key: JSON.stringify([type, keyPayload, fg, bg, size, ecl]),
+      type, fields, fg, bg, size, ecl, summary,
+      thumb: thumbFor(keyPayload, code),
+    };
+    if (passwordOmitted) entry.passwordOmitted = true;
+    return entry;
   }
 
   // Drop exact duplicates and the in-progress draft, then put the new entry on top.
@@ -41,7 +89,35 @@ var Store = (() => {
     return trimmed;
   }
 
+  // Remove WiFi passwords already saved in history (by older versions, or while
+  // the option was on). Returns how many entries changed. Entries whose
+  // thumbnail can't be redrawn are dropped rather than kept with a password.
+  function removeSavedWifiPasswords(thumbFor) {
+    const list = loadHistory();
+    let changed = 0;
+    const cleaned = [];
+    for (const e of list) {
+      if (e.type !== 'wifi' || !e.fields.password) {
+        cleaned.push(e);
+        continue;
+      }
+      changed++;
+      try {
+        cleaned.push(makeEntry(
+          { ...e, payload: QrTypes.wifiPayload(e.fields) },
+          { rememberWifiPasswords: false, thumbFor, id: e.id },
+        ));
+      } catch { /* drop it */ }
+    }
+    if (changed) set(KEYS.history, JSON.stringify(cleaned));
+    return changed;
+  }
+
   const clearHistory = () => remove(KEYS.history);
 
-  return { KEYS, HISTORY_LIMIT, get, set, remove, loadHistory, addToHistory, clearHistory };
+  return {
+    KEYS, HISTORY_LIMIT, get, set, remove,
+    rememberWifiPasswords, setRememberWifiPasswords,
+    isValidEntry, loadHistory, makeEntry, addToHistory, removeSavedWifiPasswords, clearHistory,
+  };
 })();

@@ -20,15 +20,26 @@ var Contrast = (() => {
     return (hi + 0.05) / (lo + 0.05);
   }
 
+  // Ratio as text for a warning about missing `threshold`. One decimal normally,
+  // but never a value that rounds up to the threshold it misses:
+  // 4.478 shows as "4.48", not "4.5", and 4.497 as "4.49", not "4.50".
+  function formatRatio(ratio, threshold) {
+    const short = ratio.toFixed(1);
+    if (ratio >= threshold || Number(short) < threshold) return short;
+    const two = ratio.toFixed(2);
+    return Number(two) < threshold ? two : (Math.floor(ratio * 100) / 100).toFixed(2);
+  }
+
   // Warning text for a foreground/background pair, or '' when it's fine.
+  // Thresholds compare the exact ratio, never the rounded one.
   function warning(fg, bg) {
     const ratio = contrastRatio(fg, bg);
     const inverted = luminance(fg) > luminance(bg);
     const parts = [];
     if (ratio < 3) {
-      parts.push(`Contrast is very low (${ratio.toFixed(1)}:1), so most scanners won’t read this. Use a darker foreground or a lighter background.`);
+      parts.push(`Contrast is very low (${formatRatio(ratio, 3)}:1), so most scanners won’t read this. Use a darker foreground or a lighter background.`);
     } else if (ratio < 4.5) {
-      parts.push(`Contrast is on the low side (${ratio.toFixed(1)}:1), so some phones may struggle. Aim for 4.5:1 or more.`);
+      parts.push(`Contrast is on the low side (${formatRatio(ratio, 4.5)}:1), so some phones may struggle. Aim for 4.5:1 or more.`);
     }
     if (inverted) {
       parts.push('Light-on-dark codes don’t work with every scanner app. Dark on light is the safest choice.');
@@ -36,7 +47,7 @@ var Contrast = (() => {
     return parts.join(' ');
   }
 
-  return { luminance, contrastRatio, warning };
+  return { luminance, contrastRatio, formatRatio, warning };
 })();
 
 // Lets Node tests require() this file; ignored in the browser.

@@ -37,7 +37,7 @@ describe('warning text', () => {
 
   test('below 4.5:1 is "on the low side"', () => {
     assert.equal(Contrast.warning('#777777', '#ffffff'),
-      'Contrast is on the low side (4.5:1), so some phones may struggle. Aim for 4.5:1 or more.');
+      'Contrast is on the low side (4.48:1), so some phones may struggle. Aim for 4.5:1 or more.');
     assert.match(Contrast.warning('#888888', '#ffffff'), /^Contrast is on the low side \(3\.5:1\)/);
   });
 
@@ -70,12 +70,34 @@ describe('warning text', () => {
   });
 });
 
-describe('known bugs', () => {
-  test('a warning never shows a rounded ratio that meets its own threshold', { todo: 'toFixed(1) shows 4.48 as "4.5:1" while saying "aim for 4.5:1"' }, () => {
-    for (let v = 0; v < 256; v++) {
-      const w = Contrast.warning(hex(v), '#ffffff');
-      assert.doesNotMatch(w, /on the low side \(4\.5:1\)/, hex(v));
-      assert.doesNotMatch(w, /very low \(3\.0:1\)/, hex(v));
+describe('ratio rounding (fixed bug: 4.48 was shown as "4.5:1")', () => {
+  test('formatRatio uses one decimal unless that would reach the missed threshold', () => {
+    assert.equal(Contrast.formatRatio(3.64, 4.5), '3.6');
+    assert.equal(Contrast.formatRatio(4.478, 4.5), '4.48');
+    assert.equal(Contrast.formatRatio(4.4499, 4.5), '4.4');
+    assert.equal(Contrast.formatRatio(4.45, 4.5), '4.45');
+    assert.equal(Contrast.formatRatio(4.497, 4.5), '4.49');
+    assert.equal(Contrast.formatRatio(2.96, 3), '2.96');
+    assert.equal(Contrast.formatRatio(2.9999, 3), '2.99');
+    assert.equal(Contrast.formatRatio(1.02, 3), '1.0');
+  });
+
+  test('a warning never shows a ratio that meets the threshold it misses', () => {
+    const shown = (w) => Number(/\(([\d.]+):1\)/.exec(w)[1]);
+    const pairs = [];
+    for (let v = 0; v < 256; v++) pairs.push([hex(v), '#ffffff'], ['#000000', hex(v)]);
+    // Plus a deterministic spread of colored pairs.
+    for (let i = 0; i < 4000; i++) {
+      const c = (k) => '#' + (((i * 2654435761 + k * 40503) >>> 0) & 0xffffff).toString(16).padStart(6, '0');
+      pairs.push([c(1), c(2)]);
     }
+    let checked = 0;
+    for (const [fg, bg] of pairs) {
+      const ratio = Contrast.contrastRatio(fg, bg);
+      const w = Contrast.warning(fg, bg);
+      if (ratio < 3) { assert.ok(shown(w) < 3, `${fg} on ${bg}: ${w}`); checked++; }
+      else if (ratio < 4.5) { assert.ok(shown(w) < 4.5, `${fg} on ${bg}: ${w}`); checked++; }
+    }
+    assert.ok(checked > 1000);
   });
 });
