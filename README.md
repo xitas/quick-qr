@@ -47,6 +47,7 @@ assets/
     theme.js               Light and dark theme switching
     app.js                 Page UI: form, tabs, preview, actions, history
   vendor/qrcode-generator/ The QR code library and its license
+  vendor/jsqr/             The QR code reader and its license
 tests/
   unit/                    Node tests: payloads, contrast, history, SVG, scanning
   browser/                 Playwright tests in Chromium and Firefox
@@ -85,7 +86,10 @@ History is stored in your browser's `localStorage` and never leaves your device.
 
 ## Credits
 
-QR codes are generated with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT License), bundled in `assets/vendor/qrcode-generator/`. The page makes no requests to other sites.
+- QR codes are generated with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT License), bundled in `assets/vendor/qrcode-generator/`.
+- QR codes are read with [jsQR](https://github.com/cozmo/jsQR) by Cosmo Wolfe (Apache License 2.0), bundled in `assets/vendor/jsqr/`.
+
+Both libraries are byte-identical copies of their npm releases. The page makes no requests to other sites.
 
 ## License
 
