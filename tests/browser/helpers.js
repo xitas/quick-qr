@@ -54,6 +54,9 @@ async function openApp(page, mode = 'http') {
 async function fillSample(page, type) {
   await page.locator(`#tab-${type}`).click();
   for (const [sel, value] of Object.entries(SAMPLES[type].fill)) await page.locator(sel).fill(value);
+  // The label can already match before the last field's change is drawn (it only
+  // shows the summary), so first let the preview's 300 ms debounce run out.
+  await page.waitForTimeout(400);
   await expect(page.locator('#qrCanvas')).toHaveAttribute('aria-label', SAMPLES[type].label);
 }
 

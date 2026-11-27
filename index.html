@@ -33,16 +33,20 @@
     works when opened from file://. Each file exposes one global used by the
     files after it:
       1. qrcode.js      → qrcode    (bundled QR library: computes the module grid)
-      2. qr-types.js    → QrTypes   (payloads and validation, pure)
-      3. render.js      → Render    (canvas drawing and SVG)
-      4. contrast.js    → Contrast  (color contrast checks, pure)
-      5. storage.js     → Store     (safe localStorage, history; uses QrTypes)
-      6. theme.js       → Theme     (theme switching; uses Store)
-      7. app.js         →           (page UI; uses all of the above)
+      2. jsQR.js        → jsQR      (bundled QR reader)
+      3. qr-types.js    → QrTypes   (payloads and validation, pure)
+      4. render.js      → Render    (canvas drawing and SVG)
+      5. scan.js        → Scan      (reads QR codes; uses jsQR)
+      6. contrast.js    → Contrast  (color contrast checks, pure)
+      7. storage.js     → Store     (safe localStorage, history; uses QrTypes)
+      8. theme.js       → Theme     (theme switching; uses Store)
+      9. app.js         →           (page UI; uses all of the above)
   -->
   <script src="assets/vendor/qrcode-generator/qrcode.js" defer></script>
+  <script src="assets/vendor/jsqr/jsQR.js" defer></script>
   <script src="assets/js/qr-types.js" defer></script>
   <script src="assets/js/render.js" defer></script>
+  <script src="assets/js/scan.js" defer></script>
   <script src="assets/js/contrast.js" defer></script>
   <script src="assets/js/storage.js" defer></script>
   <script src="assets/js/theme.js" defer></script>

@@ -6,7 +6,8 @@
   "license": "PolyForm-Noncommercial-1.0.0",
   "scripts": {
     "test": "node --test \"tests/unit/*.test.js\"",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "bench": "playwright test -c playwright.bench.config.js"
   },
   "engines": {
     "node": ">=22"

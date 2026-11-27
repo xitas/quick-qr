@@ -13,9 +13,13 @@ const LIB = path.join(ROOT, 'assets', 'vendor', 'qrcode-generator', 'qrcode.js')
 // Render looks it up as a global, just like in the browser.
 globalThis.qrcode = require(LIB);
 
+// The bundled reader, which scan.js also finds as a global.
+globalThis.jsQR = require(path.join(ROOT, 'assets', 'vendor', 'jsqr', 'jsQR.js'));
+
 const QrTypes = require(path.join(JS, 'qr-types.js'));
 const Contrast = require(path.join(JS, 'contrast.js'));
 const Render = require(path.join(JS, 'render.js'));
+const Scan = require(path.join(JS, 'scan.js'));
 Render.setupLibrary();
 
 // In-memory stand-in for localStorage. `throwing` simulates blocked storage.
@@ -38,4 +42,4 @@ function loadStore(localStorage = fakeLocalStorage()) {
   return { Store: context.Store, localStorage };
 }
 
-module.exports = { ROOT, QrTypes, Contrast, Render, loadStore, fakeLocalStorage };
+module.exports = { ROOT, QrTypes, Contrast, Render, Scan, loadStore, fakeLocalStorage };

@@ -64,6 +64,7 @@ npm ci                     # install the test tools (the page itself never loads
 npm test                   # unit and scan tests
 npx playwright install     # first time only: download Chromium and Firefox
 npm run test:browser       # browser tests in Chromium and Firefox
+npm run bench              # optional: how long reading a 1024 px code takes
 ```
 
 The scan tests build real QR codes, draw them the same way the app does, and read them back with two independent readers ([jsQR](https://github.com/cozmo/jsQR) and [ZXing](https://github.com/Sec-ant/zxing-wasm)). Known bugs are recorded as *todo* tests in Node and as *expected failures* in Playwright. They're listed in the output, but they don't fail the run.
@@ -87,7 +88,7 @@ History is stored in your browser's `localStorage` and never leaves your device.
 ## Credits
 
 - QR codes are generated with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) by Kazuhiko Arase (MIT License), bundled in `assets/vendor/qrcode-generator/`.
-- QR codes are read with [jsQR](https://github.com/cozmo/jsQR) by Cosmo Wolfe (Apache License 2.0), bundled in `assets/vendor/jsqr/`.
+- QR codes are read with [jsQR](https://github.com/cozmo/jsQR) by Cosmo Wolfe (Apache License 2.0), bundled in `assets/vendor/jsqr/`. Where the browser has a built-in QR reader (`BarcodeDetector`), that is tried first.
 
 Both libraries are byte-identical copies of their npm releases. The page makes no requests to other sites.
 
