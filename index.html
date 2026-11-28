@@ -32,17 +32,19 @@
     Plain (non-module) scripts, run in this order by defer, so the page also
     works when opened from file://. Each file exposes one global used by the
     files after it:
-      1. qrcode.js      → qrcode    (bundled QR library: computes the module grid)
-      2. jsQR.js        → jsQR      (bundled QR reader)
-      3. qr-types.js    → QrTypes   (payloads and validation, pure)
-      4. render.js      → Render    (canvas drawing and SVG)
-      5. scan.js        → Scan      (reads QR codes; uses jsQR)
-      6. contrast.js    → Contrast  (color contrast checks, pure)
-      7. storage.js     → Store     (safe localStorage, history; uses QrTypes)
-      8. theme.js       → Theme     (theme switching; uses Store)
-      9. app.js         →           (page UI; uses all of the above)
+      1. qrcode.js          → qrcode       (bundled QR library: computes the module grid)
+      2. jsqr-capture.js    → JsqrCapture  (keeps jsQR's source for the worker; must come right before jsQR.js)
+      3. jsQR.js            → jsQR         (bundled QR reader)
+      4. qr-types.js        → QrTypes      (payloads and validation, pure)
+      5. render.js          → Render       (canvas drawing and SVG)
+      6. scan.js            → Scan         (reads QR codes and runs the scan check; uses jsQR)
+      7. contrast.js        → Contrast     (color contrast checks, pure)
+      8. storage.js         → Store        (safe localStorage, history; uses QrTypes)
+      9. theme.js           → Theme        (theme switching; uses Store)
+     10. app.js             →              (page UI; uses all of the above)
   -->
   <script src="assets/vendor/qrcode-generator/qrcode.js" defer></script>
+  <script src="assets/js/jsqr-capture.js" defer></script>
   <script src="assets/vendor/jsqr/jsQR.js" defer></script>
   <script src="assets/js/qr-types.js" defer></script>
   <script src="assets/js/render.js" defer></script>
@@ -249,6 +251,8 @@
         </div>
       </div>
       <p id="sizeNote" class="size-note"></p>
+      <!-- Scan check: the drawn code read back by a QR reader. Advice only; it never blocks a download. -->
+      <p id="scanCheck" class="message scan-check" role="status" aria-live="polite"></p>
 
       <div id="capacity" class="capacity" hidden>
         <div class="meter" aria-hidden="true"><span id="capacityBar" class="meter-bar"></span></div>

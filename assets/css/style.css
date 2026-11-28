@@ -273,6 +273,13 @@ input:disabled { opacity: .55; cursor: not-allowed; }
 .message[data-kind="warn"]:not(:empty) { border-color: var(--msg-border); }
 .message[data-kind="error"]:not(:empty)::before,
 .message[data-kind="warn"]:not(:empty)::before { content: "\26A0\FE0E  "; content: "\26A0\FE0E  " / ""; }
+.message[data-kind="ok"]:not(:empty)::before { content: "\2713  "; content: "\2713  " / ""; }
+
+/* Scan check under the preview. While a new check runs, the old result is
+   kept (so it isn't announced again) but shown muted. */
+.scan-check { text-align: center; }
+.scan-check[data-kind="ok"]:not(:empty) { background: transparent; padding: 0; }
+.scan-check[aria-busy="true"] { color: var(--muted); }
 
 /* ---------- Appearance ---------- */
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }

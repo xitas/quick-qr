@@ -96,7 +96,153 @@ var Scan = (() => {
     return decode(pixelsOf(canvas));
   }
 
-  return { MAX_SIDE, decode, decodeCanvas };
+  /* ------------------------------------------------------------
+   * Scan check: does the drawn code read back as exactly its payload?
+   * ------------------------------------------------------------ */
+
+  // Read like a typical phone scanner: dark-on-light only, no inverting.
+  const readLikeAPhone = (imageData) => read(imageData, 'dontInvert');
+
+  const REASONS = {
+    inverted: 'light-on-dark colors',
+    contrast: 'low contrast',
+    module: 'modules too small',
+  };
+
+  // The result to show. `decoded` is the text read back (null if none);
+  // the flags describe the drawing, so a failure can name its likely reason.
+  function verdict({ decoded, payload, inverted = false, lowContrast = false, tooSmall = false }) {
+    if (decoded === payload) return { status: 'ok', reason: null, message: 'Scans correctly' };
+    if (typeof decoded === 'string') return { status: 'mismatch', reason: null, message: 'Reads as different text' };
+    const reason = inverted ? 'inverted' : lowContrast ? 'contrast' : tooSmall ? 'module' : null;
+    return {
+      status: 'unreadable',
+      reason,
+      message: reason ? `Couldn’t read this code. Likely reason: ${REASONS[reason]}.` : 'Couldn’t read this code.',
+    };
+  }
+
+  // Decode the pixels and judge them in one step (pure, used by the tests and
+  // by the main-thread fallback).
+  const check = (imageData, context) => verdict({ ...context, decoded: readLikeAPhone(imageData) });
+
+  // Runs one job at a time and keeps only the newest waiting job, so quick
+  // changes never queue up. A result is delivered only if no newer request or
+  // cancel() came after it, so a stale check can't overwrite a newer one.
+  // `run(job)` returns a promise of the result.
+  function createChecker(run) {
+    let latest = 0;
+    let running = false;
+    let waiting = null;
+
+    async function pump() {
+      if (running || !waiting) return;
+      const { id, job, done } = waiting;
+      waiting = null;
+      running = true;
+      try {
+        const result = await run(job);
+        if (id === latest) done(result);
+      } catch { /* a failed check shows nothing */ }
+      running = false;
+      pump();
+    }
+
+    return {
+      request(job, done) {
+        waiting = { id: ++latest, job, done };
+        pump();
+      },
+      cancel() {
+        latest++;
+        waiting = null;
+      },
+      get busy() { return running || !!waiting; },
+    };
+  }
+
+  // Source for the worker. With jsQR's factory source (see jsqr-capture.js)
+  // it needs no files at all, so it also runs from file://; otherwise it
+  // loads the script by URL.
+  function workerSource(factorySource, scriptUrl) {
+    const load = factorySource
+      ? `self.jsQR = (${factorySource})();`
+      : `importScripts(${JSON.stringify(String(scriptUrl))});`;
+    return `${load}
+self.onmessage = function (e) {
+  var m = e.data, text = null;
+  try {
+    var r = self.jsQR(new Uint8ClampedArray(m.buffer), m.width, m.height, { inversionAttempts: 'dontInvert' });
+    text = r ? r.data : null;
+  } catch (err) { text = null; }
+  self.postMessage({ id: m.id, text: text });
+};
+self.postMessage({ ready: true });
+`;
+  }
+
+  // Decodes like readLikeAPhone(), off the main thread when it can: in a Web
+  // Worker from a Blob URL, or, if a worker can't start, in idle time on the
+  // main thread. `engine` says which one is in use.
+  function createBackgroundDecoder() {
+    let worker = null;
+    let broken = false;
+    let nextId = 0;
+    const pending = new Map();
+
+    const idle = (fn) => (typeof requestIdleCallback === 'function'
+      ? requestIdleCallback(fn, { timeout: 1000 })
+      : setTimeout(fn, 30));
+    const onMain = (imageData) => new Promise((resolve) => idle(() => resolve(readLikeAPhone(imageData))));
+
+    function fail() {
+      broken = true;
+      if (worker) worker.terminate();
+      worker = null;
+      for (const { imageData, resolve } of pending.values()) onMain(imageData).then(resolve);
+      pending.clear();
+    }
+
+    function start() {
+      if (worker || broken) return;
+      try {
+        const factory = typeof JsqrCapture !== 'undefined' && JsqrCapture.factory ? JsqrCapture.factory.toString() : null;
+        const script = document.querySelector('script[src*="jsqr/jsQR.js"]');
+        const url = URL.createObjectURL(new Blob([workerSource(factory, script && script.src)], { type: 'text/javascript' }));
+        worker = new Worker(url);
+        worker.onmessage = (e) => {
+          if (e.data && e.data.ready) { URL.revokeObjectURL(url); return; }
+          const job = pending.get(e.data.id);
+          if (!job) return;
+          pending.delete(e.data.id);
+          job.resolve(e.data.text);
+        };
+        worker.onerror = (e) => { if (e.preventDefault) e.preventDefault(); fail(); };
+      } catch {
+        broken = true;
+        worker = null;
+      }
+    }
+
+    return {
+      get engine() { start(); return worker ? 'worker' : 'idle'; },
+      decode(imageData) {
+        start();
+        if (!worker) return onMain(imageData);
+        return new Promise((resolve) => {
+          const id = ++nextId;
+          pending.set(id, { imageData, resolve });
+          // Copied, not transferred, so the main thread can retry if the worker fails.
+          worker.postMessage({ id, buffer: imageData.data.buffer, width: imageData.width, height: imageData.height });
+        });
+      },
+    };
+  }
+
+  return {
+    MAX_SIDE, decode, decodeCanvas,
+    verdict, check, createChecker, workerSource, createBackgroundDecoder,
+  };
 })();
 
 // Lets Node tests require() this file; ignored in the browser.

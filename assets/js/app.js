@@ -3,7 +3,7 @@
    Page UI: wires the form, type tabs, live preview, actions (download,
    copy) and the history list. Payloads, drawing, contrast and storage
    live in the files loaded before this one.
-   Depends on: QrTypes, Render, Contrast, Store, Theme
+   Depends on: QrTypes, Render, Scan, Contrast, Store, Theme
    ============================================================ */
 (() => {
   'use strict';
@@ -14,6 +14,7 @@
   const INPUT_DEBOUNCE_MS = 300;   // live preview delay while typing
   const HISTORY_IDLE_MS = 1500;    // wait this long after a valid render before saving to history
   const THUMB_SIZE = 128;          // history thumbnail resolution (shown at 64px)
+  const CHECK_SETTLE_MS = 250;     // start the scan check once the preview has settled
 
   const { TYPES } = QrTypes;
 
@@ -52,6 +53,7 @@
     empty: $('#previewEmpty'),
     emptyText: $('#previewEmptyText'),
     sizeNote: $('#sizeNote'),
+    scanCheck: $('#scanCheck'),
     capacity: $('#capacity'),
     capacityBar: $('#capacityBar'),
     capacityText: $('#capacityText'),
@@ -78,7 +80,7 @@
     bg: '#ffffff',
     size: 512,
     ecl: 'M',
-    current: null,   // last valid render: { qr, payload, summary, fields }
+    current: null,   // last valid render: { qr, payload, summary, fields, box }
     draftId: null,   // history entry being refined by the current edit streak
   };
 
@@ -150,6 +152,8 @@
 
   function render({ fromHistory = false } = {}) {
     if (!libReady) return;
+    // Whatever check is running is for the old drawing now.
+    scanChecker.cancel();
     const fields = readFields(state.type);
     let res = TYPES[state.type].build(fields);
     let qr = null;
@@ -177,6 +181,8 @@
       els.sizeNote.textContent = '';
       els.capacity.hidden = true;
       showDensity(false);
+      checkLater.cancel();
+      showScanCheck(null);
       return;
     }
 
@@ -188,7 +194,9 @@
     els.sizeNote.textContent = `${state.size} × ${state.size} px · ${perModule}`;
     showCapacity(res.payload, n);
     showDensity(box.module < Render.MIN_SCAN_MODULE, Render.sizeForModule(n));
-    state.current = { qr, payload: res.payload, summary: res.summary, fields };
+    state.current = { qr, payload: res.payload, summary: res.summary, fields, box };
+    els.scanCheck.setAttribute('aria-busy', 'true');
+    checkLater();
 
     if (!fromHistory) saveHistoryLater();
   }
@@ -215,6 +223,49 @@
       els.densityFix.textContent = `Use ${fixSize} px`;
       els.densityFix.dataset.size = String(fixSize);
     }
+  }
+
+  /* ------------------------------------------------------------
+   * 5b. Scan check: read the drawn code back and compare it with the payload.
+   *     Runs after the preview settles, in a Web Worker (or in idle time if a
+   *     worker can't start), so typing never stutters. It's advice only and
+   *     never blocks a download.
+   * ------------------------------------------------------------ */
+  const scanDecoder = Scan.createBackgroundDecoder();
+  let checksRun = 0;
+  const scanChecker = Scan.createChecker(async ({ image, context }) => {
+    checksRun++;
+    els.scanCheck.dataset.runs = String(checksRun);
+    const decoded = await scanDecoder.decode(image);
+    return Scan.verdict({ ...context, decoded });
+  });
+
+  function startScanCheck() {
+    const cur = state.current;
+    if (!cur) return;
+    // The pixels of the real output: the PNG at the chosen size and colors.
+    const image = els.canvas.getContext('2d').getImageData(0, 0, els.canvas.width, els.canvas.height);
+    const context = {
+      payload: cur.payload,
+      inverted: Contrast.luminance(state.fg) > Contrast.luminance(state.bg),
+      lowContrast: Contrast.contrastRatio(state.fg, state.bg) < 3,
+      tooSmall: cur.box.module < Render.MIN_SCAN_MODULE,
+    };
+    els.scanCheck.dataset.engine = scanDecoder.engine;
+    scanChecker.request({ image, context }, showScanCheck);
+  }
+  const checkLater = debounce(startScanCheck, CHECK_SETTLE_MS);
+
+  // Only change the text when the result changes, so screen readers announce
+  // it once rather than after every redraw.
+  function showScanCheck(result) {
+    els.scanCheck.removeAttribute('aria-busy');
+    const text = result ? result.message : '';
+    const kind = !result ? '' : result.status === 'ok' ? 'ok' : 'warn';
+    if (els.scanCheck.textContent !== text) els.scanCheck.textContent = text;
+    els.scanCheck.dataset.kind = kind;
+    els.scanCheck.dataset.status = result ? result.status : '';
+    els.scanCheck.dataset.reason = (result && result.reason) || '';
   }
 
   /* ------------------------------------------------------------
