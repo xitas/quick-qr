@@ -283,7 +283,9 @@ input:disabled { opacity: .55; cursor: not-allowed; }
 
 /* Scan check under the preview. While a new check runs, the old result is
    kept (so it isn't announced again) but shown muted. */
-.scan-check { text-align: center; }
+/* One line is reserved, so the result appearing a moment after the drawing
+   doesn't push the page down (a click aimed below could otherwise miss). */
+.scan-check { text-align: center; min-height: calc(1.5em + 2px); } /* a line plus the 1px borders */
 .scan-check[data-kind="ok"]:not(:empty) { background: transparent; padding: 0; }
 .scan-check[aria-busy="true"] { color: var(--muted); }
 

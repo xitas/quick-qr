@@ -145,6 +145,18 @@ test('it never blocks a download, even while a check is running', async ({ page 
   await expect(page.locator('#downloadPng')).toBeEnabled();
 });
 
+test('the result appearing doesn’t move the rest of the page', async ({ page }) => {
+  await openApp(page);
+  await page.locator('#text-content').fill('https://example.com/no-layout-shift');
+  await expect(page.locator('#qrCanvas')).toBeVisible();
+  await expect(check(page)).toBeEmpty();
+  const before = (await page.locator('#historyHeading').boundingBox()).y;
+  await settled(page);
+  await expect(check(page)).toHaveText('Scans correctly');
+  const after = (await page.locator('#historyHeading').boundingBox()).y;
+  expect(after).toBe(before);
+});
+
 test('invalid input clears the result', async ({ page }) => {
   await openApp(page);
   await fillSample(page, 'text');
