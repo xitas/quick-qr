@@ -31,12 +31,46 @@ const STATES = {
     await page.locator('#tab-wifi').click();
     await page.locator('#wifi-ssid').fill('Home');
   },
+  'read: link with warnings': async (page) => {
+    await readGenerated(page, 'https://www.bank.example@xn--pple-43d.com/signin');
+    await expect(page.locator('#readWarnings .message')).toHaveCount(2);
+  },
+  'read: WiFi with password shown': async (page) => {
+    await readGenerated(page, 'WIFI:T:WPA;S:Home;P:secret12;H:true;;');
+    await page.getByRole('button', { name: 'Show password' }).click();
+  },
+  'read: nothing found': async (page) => {
+    await page.getByRole('radio', { name: 'Read' }).check();
+    const blank = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 300;
+      c.height = 200;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 300, 200);
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    await page.locator('#readFile').setInputFiles({ name: 'blank.png', mimeType: 'image/png', buffer: Buffer.from(blank, 'base64') });
+    await expect(page.locator('#readStatus')).toHaveAttribute('data-kind', 'warn', { timeout: 15000 });
+  },
 };
+
+// Switch to Read mode and read a QR code the page draws itself.
+async function readGenerated(page, payload) {
+  await page.getByRole('radio', { name: 'Read' }).check();
+  const b64 = await page.evaluate((p) => {
+    const c = document.createElement('canvas');
+    Render.drawToCanvas(c, Render.createQr(p, 'M'), 360, '#000000', '#ffffff');
+    return c.toDataURL('image/png').split(',')[1];
+  }, payload);
+  await page.locator('#readFile').setInputFiles({ name: 'qr.png', mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') });
+  await expect(page.locator('#readResult')).toBeVisible({ timeout: 15000 });
+}
 
 // Every color the interface paints, except the QR code and the color swatches,
 // which show the user's own colors.
 function collectColors() {
-  const skip = (el) => el.closest('#qrCanvas, .history-item img, input[type="color"]');
+  const skip = (el) => el.closest('#qrCanvas, #readPreview, .history-item img, input[type="color"]');
   const props = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color',
     'border-left-color', 'outline-color', 'text-decoration-color', 'fill', 'stroke', 'accent-color', 'caret-color',
     'box-shadow', 'column-rule-color'];
@@ -140,7 +174,7 @@ for (const theme of ['light', 'dark']) {
         await setup(page);
         await page.waitForTimeout(300);
         const results = await page.evaluate(measureContrast);
-        expect(results.length).toBeGreaterThan(20);
+        expect(results.length).toBeGreaterThan(8); // Read mode shows less text than Create
         const failing = results.filter((r) => r.ratio < r.min).map((r) => `${r.where} "${r.text}" ${r.ratio.toFixed(2)}:1`);
         expect(failing).toEqual([]);
       });

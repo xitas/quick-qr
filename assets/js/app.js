@@ -3,7 +3,7 @@
    Page UI: wires the form, type tabs, live preview, actions (download,
    copy) and the history list. Payloads, drawing, contrast and storage
    live in the files loaded before this one.
-   Depends on: QrTypes, Render, Scan, Contrast, Store, Theme
+   Depends on: QrTypes, Render, Scan, Contrast, Store, Theme, Reader
    ============================================================ */
 (() => {
   'use strict';
@@ -569,6 +569,7 @@
   }
 
   Theme.init(els.themeSwitch);
+  Reader.init();
 
   // Passwords saved by older versions (or while the option was on) are removed
   // unless the user has chosen to keep them. This only happens once, so the

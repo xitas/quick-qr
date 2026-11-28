@@ -485,6 +485,107 @@ input[type="range"]:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .history-empty { margin: 0; color: var(--muted); font-size: .875rem; }
 #historyNote:not(:empty) { margin-bottom: 12px; }
 
+/* ---------- Create / Read ----------
+   html[data-mode] is set before first paint by the inline script in index.html. */
+:root[data-mode="read"] .create-only { display: none; }
+:root:not([data-mode="read"]) .read-view { display: none; }
+
+.mode-switch {
+  grid-column: 1 / -1;
+  justify-self: start;
+  display: flex; gap: 2px;
+  margin: 0; padding: 3px;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface-2);
+}
+.mode-switch label {
+  position: relative;
+  padding: 7px 18px;
+  border-radius: 999px;
+  color: var(--muted); font-weight: 600; font-size: .9rem;
+  cursor: pointer;
+  transition: background-color .2s var(--ease), color .2s var(--ease);
+}
+/* The radio covers its own label invisibly, so clicks and taps land on it. */
+.mode-switch input {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; margin: 0;
+  opacity: 0; cursor: pointer;
+}
+.mode-switch label:hover { color: var(--text); }
+.mode-switch label:has(input:checked) { background: var(--solid); color: var(--solid-text); }
+.mode-switch label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- Read mode ---------- */
+.read-view { grid-column: 1 / -1; display: grid; gap: 16px; min-width: 0; }
+
+.drop-zone {
+  display: grid; justify-items: center; gap: 10px;
+  padding: 28px 20px;
+  text-align: center;
+  background: var(--surface-2);
+  border: 2px dashed var(--field-border);
+  border-radius: var(--radius);
+  transition: background-color .15s var(--ease), border-color .15s var(--ease);
+}
+.drop-zone.dragging { border-color: var(--text); background: var(--msg-bg); }
+.drop-zone svg { width: 40px; height: 40px; color: var(--muted); }
+.drop-title { margin: 0; font-weight: 550; }
+.drop-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.drop-zone .field-help { min-height: 0; }
+
+.read-preview {
+  justify-self: center;
+  max-width: min(100%, 280px); max-height: 280px;
+  width: auto; height: auto;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+
+.read-result {
+  display: grid; gap: 14px; min-width: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.read-result h3 { margin: 0; font-size: .9rem; font-weight: 600; }
+.read-link {
+  margin: 0;
+  font-size: 1.05rem; line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.read-link .link-rest { color: var(--muted); }
+.read-link .link-host { color: var(--text); font-weight: 700; }
+.read-warnings { display: grid; gap: 8px; }
+.read-warnings:empty { display: none; }
+
+.read-fields {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px; margin: 0;
+}
+.read-fields dt { color: var(--muted); font-size: .9rem; }
+.read-fields dd { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.read-fields .field-value { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.read-fields .secret:not(.revealed) { letter-spacing: .12em; }
+@media (max-width: 480px) {
+  .read-fields { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .read-fields dd { margin-bottom: 8px; }
+}
+
+.btn.small { padding: 4px 10px; font-size: .8rem; border-radius: 8px; }
+a.btn { display: inline-block; color: inherit; text-decoration: none; text-align: center; }
+.read-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.read-actions:empty { display: none; }
+.read-actions .btn.primary { color: var(--solid-text); }
+
+.read-raw { display: grid; gap: 8px; min-width: 0; }
+.read-raw pre {
+  margin: 0; padding: 12px;
+  max-height: 240px; overflow: auto;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.read-raw .btn { padding: 6px 12px; font-size: .85rem; }
+
 /* ---------- Footer ---------- */
 .footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 20px 16px 32px; }
 

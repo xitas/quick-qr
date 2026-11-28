@@ -409,6 +409,109 @@ var QrParse = (() => {
     return { kind: result.kind, raw, details: result.details, type, fields: { ...emptyFields(type), ...fields } };
   }
 
+  /* ------------------------------------------------------------
+   * What to show for a parsed code (Read mode). Pure, so it's tested in Node;
+   * the page puts every value on screen as plain text.
+   * ------------------------------------------------------------ */
+  const TITLES = {
+    url: 'Link', wifi: 'WiFi network', vcard: 'Contact', email: 'Email',
+    phone: 'Phone number', sms: 'Text message', geo: 'Location', text: 'Text',
+  };
+
+  function securityLabel(raw) {
+    const t = String(raw || '').toUpperCase();
+    if (!t || t === 'NOPASS') return 'None (open)';
+    if (t === 'SAE') return 'WPA3 (SAE)';
+    if (t === 'WPA') return 'WPA / WPA2 / WPA3';
+    return String(raw);
+  }
+
+  // A safe file name for a contact: letters and digits only.
+  function fileSlug(name) {
+    const slug = String(name).normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    return slug || 'contact';
+  }
+
+  //   title     heading for the result, e.g. "WiFi network"
+  //   rows      [{ label, value, secret }] readable fields; secret values start hidden
+  //   warnings  plain-text warnings to show
+  //   link      for links: { href, parts, canOpen }; only http(s) can be opened
+  //   vcf       for contacts: the .vcf file text, and vcfName its file name
+  function describe(p) {
+    const d = (p && p.details) || {};
+    const rows = [];
+    const warnings = [];
+    let link = null;
+    let vcf = null;
+    let vcfName = null;
+    const add = (label, value, extra) => {
+      if (value === undefined || value === null || String(value) === '') return;
+      rows.push({ label, value: String(value), secret: false, ...extra });
+    };
+
+    switch (p && p.kind) {
+      case 'url':
+        link = { href: d.href, parts: d.parts, canOpen: !!d.safe };
+        if (!d.safe) {
+          warnings.push(`This isn’t a web address: it starts with “${d.scheme}:”. Links like this can run code or open another app, so it can’t be opened from here.`);
+        }
+        if (d.punycode) {
+          warnings.push(`This address uses international characters. It shows as ${d.hostUnicode} but is really ${d.host}, so it may imitate another site.`);
+        }
+        if (d.userinfo) {
+          warnings.push(`The part before “@” isn’t the website. This link goes to ${d.hostUnicode}.`);
+        }
+        break;
+      case 'wifi':
+        add('Network', d.ssid);
+        add('Security', securityLabel(d.security));
+        if (d.hidden) add('Hidden network', 'Yes');
+        if (p.fields.security !== 'nopass' || d.password) add('Password', d.password, { secret: true });
+        break;
+      case 'vcard': {
+        const name = [d.first, d.middle, d.last].filter(Boolean).join(' ') || d.fullName;
+        add('Name', name);
+        (d.phones || []).forEach((ph) => add('Phone', ph.number));
+        (d.emails || []).forEach((em) => add('Email', em));
+        add('Company', d.company);
+        add('Job title', d.title);
+        add('Address', d.address);
+        add('Website', d.url);
+        add('Note', d.note);
+        if (/^BEGIN:VCARD/i.test(p.raw.trim())) {
+          vcf = p.raw.trim();
+        } else {
+          const built = QrTypes.TYPES.vcard.build(p.fields);
+          vcf = built.status === 'ok' ? built.payload : null;
+        }
+        vcfName = `${fileSlug(name)}.vcf`;
+        break;
+      }
+      case 'email':
+        add('To', (d.to || []).join(', '));
+        add('Cc', d.cc);
+        add('Subject', d.subject);
+        add('Message', d.body);
+        break;
+      case 'phone':
+        add('Number', d.phone);
+        break;
+      case 'sms':
+        add('Number', d.phone);
+        add('Message', d.body);
+        break;
+      case 'geo':
+        add('Latitude', d.lat);
+        add('Longitude', d.lon);
+        if (d.alt !== null && d.alt !== undefined) add('Altitude', `${d.alt} m`);
+        add('Label', d.label);
+        break;
+      default:
+        break;
+    }
+    return { title: TITLES[p && p.kind] || 'Text', rows, warnings, link, vcf, vcfName };
+  }
+
   function emptyFields(type) {
     return {
       text: { content: '' },
@@ -419,7 +522,7 @@ var QrParse = (() => {
     }[type];
   }
 
-  return { parse, decodeHostname, punycodeDecode, splitUnescaped, unescapeVCard };
+  return { parse, describe, decodeHostname, punycodeDecode, splitUnescaped, unescapeVCard };
 })();
 
 // Lets Node tests require() this file; ignored in the browser.

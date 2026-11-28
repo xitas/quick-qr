@@ -276,3 +276,75 @@ describe('the qr-parse.js file itself', () => {
     assert.equal(context.QrParse.parse('tel:+15551234567').type, 'phone');
   });
 });
+
+describe('describe(): what Read mode shows', () => {
+  const view = (t) => QrParse.describe(QrParse.parse(t));
+  const rows = (t) => view(t).rows.map((r) => [r.label, r.value, r.secret]);
+
+  test('a title for every kind', () => {
+    const titles = {
+      'https://example.com': 'Link', 'WIFI:S:x;;': 'WiFi network', 'MECARD:N:Doe,J;;': 'Contact',
+      'mailto:a@example.com': 'Email', 'tel:+15551234567': 'Phone number', 'SMSTO:+1555123:hi': 'Text message',
+      'geo:1,2': 'Location', 'hello': 'Text',
+    };
+    for (const [t, title] of Object.entries(titles)) assert.equal(view(t).title, title, t);
+  });
+
+  test('WiFi: the password is a secret row; open networks have none', () => {
+    assert.deepEqual(rows('WIFI:T:WPA;S:Home;P:secret12;H:true;;'), [
+      ['Network', 'Home', false], ['Security', 'WPA / WPA2 / WPA3', false],
+      ['Hidden network', 'Yes', false], ['Password', 'secret12', true],
+    ]);
+    assert.deepEqual(rows('WIFI:T:nopass;S:Cafe;;'), [['Network', 'Cafe', false], ['Security', 'None (open)', false]]);
+    assert.equal(rows('WIFI:T:SAE;S:New;P:password1;;')[1][1], 'WPA3 (SAE)');
+  });
+
+  test('contacts list every phone and email, and offer the .vcf', () => {
+    const raw = 'BEGIN:VCARD\r\nVERSION:3.0\r\nN:Doe;Jane;;;\r\nFN:Jane Doe\r\nORG:Acme\r\nTITLE:Boss\r\nTEL;TYPE=CELL:+15551234567\r\nTEL;TYPE=WORK:+15557654321\r\nEMAIL:jane@example.com\r\nEND:VCARD';
+    const v = view(raw);
+    assert.deepEqual(v.rows.map((r) => [r.label, r.value]), [
+      ['Name', 'Jane Doe'], ['Phone', '+15551234567'], ['Phone', '+15557654321'],
+      ['Email', 'jane@example.com'], ['Company', 'Acme'], ['Job title', 'Boss'],
+    ]);
+    assert.equal(v.vcf, raw); // a vCard is saved exactly as scanned
+    assert.equal(v.vcfName, 'Jane-Doe.vcf');
+    // MECARD is turned into a vCard file.
+    const m = view('MECARD:N:Müller,Jörg;TEL:+4930123;;');
+    assert.match(m.vcf, /^BEGIN:VCARD\r\nVERSION:3\.0\r\nN:Müller;Jörg;;;\r\n/);
+    assert.equal(m.vcfName, 'Jörg-Müller.vcf');
+    assert.equal(view('BEGIN:VCARD\r\nFN:../../etc/passwd <x>\r\nEND:VCARD').vcfName, 'etc-passwd-x.vcf');
+  });
+
+  test('email, phone, SMS and location rows', () => {
+    assert.deepEqual(rows('mailto:a@example.com,b@example.com?cc=c@example.com&subject=Hi&body=Line%201%0ALine%202').map((r) => r.slice(0, 2)), [
+      ['To', 'a@example.com, b@example.com'], ['Cc', 'c@example.com'], ['Subject', 'Hi'], ['Message', 'Line 1\nLine 2'],
+    ]);
+    assert.deepEqual(rows('tel:+15551234567').map((r) => r.slice(0, 2)), [['Number', '+15551234567']]);
+    assert.deepEqual(rows('SMSTO:+15551234567:See you').map((r) => r.slice(0, 2)), [['Number', '+15551234567'], ['Message', 'See you']]);
+    assert.deepEqual(rows('geo:51.5,-0.12,30?q=Big+Ben').map((r) => r.slice(0, 2)), [
+      ['Latitude', '51.5'], ['Longitude', '-0.12'], ['Altitude', '30 m'], ['Label', 'Big Ben'],
+    ]);
+  });
+
+  test('links: only http(s) can be opened; other schemes, punycode and @ get warnings', () => {
+    const ok = view('https://example.com/a');
+    assert.deepEqual({ ...ok.link, parts: { ...ok.link.parts } }, { href: 'https://example.com/a', canOpen: true, parts: { before: 'https://', host: 'example.com', after: '/a' } });
+    assert.deepEqual(ok.warnings, []);
+    for (const bad of ['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'vbscript:msgbox', 'file:///c:/x']) {
+      const v = view(bad);
+      assert.equal(v.link.canOpen, false, bad);
+      assert.match(v.warnings[0], /^This isn’t a web address: it starts with “[a-z]+:”/, bad);
+    }
+    assert.match(view('https://xn--pple-43d.com').warnings[0], /shows as аpple\.com but is really xn--pple-43d\.com, so it may imitate another site/);
+    assert.match(view('https://www.bank.com@evil.example/login').warnings[0], /This link goes to evil\.example\./);
+  });
+
+  test('HTML in a code stays plain text', () => {
+    const t = '<img src=x onerror=alert(1)>';
+    const v = view(t);
+    assert.equal(v.title, 'Text');
+    assert.deepEqual(v.rows, []);
+    assert.equal(QrParse.parse(t).raw, t);
+    assert.equal(rows('WIFI:S:<b>bold</b>;;')[0][1], '<b>bold</b>');
+  });
+});

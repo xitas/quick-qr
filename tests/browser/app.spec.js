@@ -19,6 +19,7 @@ for (const mode of ['file', 'http']) {
     });
 
     test('every tab works with the mouse, and the preview scans', async ({ page }) => {
+      test.slow(); // five types, each decoded with two readers
       await openApp(page, mode);
       for (const type of TYPES) {
         await fillSample(page, type);

@@ -13,6 +13,7 @@ var Store = (() => {
     theme: 'quickqr-theme',
     history: 'quickqr-history',
     rememberWifi: 'quickqr-remember-wifi-passwords',
+    mode: 'quickqr-mode',          // "create" or "read"
   };
   const HISTORY_LIMIT = 10;
 

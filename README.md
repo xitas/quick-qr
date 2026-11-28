@@ -11,6 +11,8 @@ A simple QR code generator that runs entirely in your browser. Nothing you type 
 - **Customization:** foreground and background colors, size from 128 to 1024 px, and error correction level (L, M, Q or H)
 - **Capacity meter:** shows how full the code is, its version and its number of modules
 - **Export:** download as PNG or SVG, or copy the image to the clipboard
+- **Scan check:** every code is read back after it's drawn, with ✓ when it scans or ⚠ and the likely reason when it doesn't
+- **Read mode:** read a QR code from an image (upload, drag and drop or paste). It shows the contents as plain text, with readable fields for links, WiFi, contacts, email, phone, SMS and locations. Links are never opened automatically, and anything that isn't an http or https link, or that uses lookalike characters, gets a warning
 - **History:** the last 10 codes are saved in your browser; click one to reload it. WiFi passwords are left out unless you choose to keep them
 - **Checks:** inline messages for invalid input, a warning when colors have too little contrast, and a warning (with a one-click fix) when the code is too dense for its size to scan
 - **Crisp output:** every module is a whole number of pixels, so codes scan reliably at any size
@@ -41,10 +43,14 @@ assets/
   css/style.css            Styles and the light and dark themes
   js/
     qr-types.js            Builds each type's QR content and validates input
+    qr-parse.js            Reads decoded QR text back into a type and fields
     render.js              Draws the QR code to a canvas and builds the SVG
+    jsqr-capture.js        Lets the scan check run the QR reader in a worker
+    scan.js                Reads QR codes and checks that drawn codes scan
     contrast.js            Color contrast checks and warnings
     storage.js             Safe browser storage and the history list
-    theme.js               Light and dark theme switching
+    theme.js               System, light and dark theme switching
+    read.js                The Create / Read switch and Read mode
     app.js                 Page UI: form, tabs, preview, actions, history
   vendor/qrcode-generator/ The QR code library and its license
   vendor/jsqr/             The QR code reader and its license
@@ -82,6 +88,8 @@ The extra `-v /work/node_modules` keeps the container's Linux packages separate,
 GitHub Actions runs all of this on every push and pull request. See [`.github/workflows/test.yml`](.github/workflows/test.yml).
 
 ## Privacy
+
+Images you read in Read mode are decoded on your device and are never uploaded or saved.
 
 History is stored in your browser's `localStorage` and never leaves your device. WiFi passwords are not saved in history unless you turn on **Remember WiFi passwords in history** in the WiFi tab. Passwords saved by earlier versions are removed automatically. Use **Clear history** on shared computers.
 

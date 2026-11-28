@@ -9,7 +9,7 @@
   <!-- data-light and data-dark must match --bg in each theme block of style.css. -->
   <meta name="theme-color" content="#f4f4f4" data-light="#f4f4f4" data-dark="#1c1c1c">
   <script>
-    // Apply the theme before first paint so there's no flash of the wrong theme.
+    // Apply the theme (and the Create / Read mode) before first paint, so there's no flash.
     // quickqr-theme holds "light" or "dark"; anything else means follow the system.
     (function () {
       var choice = 'system';
@@ -25,6 +25,10 @@
       document.querySelector('meta[name="color-scheme"]').content = theme;
       var themeColor = document.querySelector('meta[name="theme-color"]');
       themeColor.content = themeColor.getAttribute('data-' + theme);
+      // Create or Read mode, also before first paint (quickqr-mode).
+      var mode = 'create';
+      try { if (localStorage.getItem('quickqr-mode') === 'read') mode = 'read'; } catch (e) {}
+      root.dataset.mode = mode;
     })();
   </script>
   <link rel="stylesheet" href="assets/css/style.css">
@@ -36,22 +40,26 @@
       2. jsqr-capture.js    → JsqrCapture  (keeps jsQR's source for the worker; must come right before jsQR.js)
       3. jsQR.js            → jsQR         (bundled QR reader)
       4. qr-types.js        → QrTypes      (payloads and validation, pure)
-      5. render.js          → Render       (canvas drawing and SVG)
-      6. scan.js            → Scan         (reads QR codes and runs the scan check; uses jsQR)
-      7. contrast.js        → Contrast     (color contrast checks, pure)
-      8. storage.js         → Store        (safe localStorage, history; uses QrTypes)
-      9. theme.js           → Theme        (theme switching; uses Store)
-     10. app.js             →              (page UI; uses all of the above)
+      5. qr-parse.js        → QrParse      (decoded text back to a type and fields, pure; uses QrTypes)
+      6. render.js          → Render       (canvas drawing and SVG)
+      7. scan.js            → Scan         (reads QR codes and runs the scan check; uses jsQR)
+      8. contrast.js        → Contrast     (color contrast checks, pure)
+      9. storage.js         → Store        (safe localStorage, history; uses QrTypes)
+     10. theme.js           → Theme        (theme switching; uses Store)
+     11. read.js            → Reader       (Create / Read switch and Read mode; uses QrParse, Scan, Store)
+     12. app.js             →              (page UI; uses all of the above)
   -->
   <script src="assets/vendor/qrcode-generator/qrcode.js" defer></script>
   <script src="assets/js/jsqr-capture.js" defer></script>
   <script src="assets/vendor/jsqr/jsQR.js" defer></script>
   <script src="assets/js/qr-types.js" defer></script>
+  <script src="assets/js/qr-parse.js" defer></script>
   <script src="assets/js/render.js" defer></script>
   <script src="assets/js/scan.js" defer></script>
   <script src="assets/js/contrast.js" defer></script>
   <script src="assets/js/storage.js" defer></script>
   <script src="assets/js/theme.js" defer></script>
+  <script src="assets/js/read.js" defer></script>
   <script src="assets/js/app.js" defer></script>
 </head>
 <body>
@@ -83,8 +91,47 @@
   </header>
 
   <main id="main" class="card">
+    <!-- Create or Read. Remembered in this browser. -->
+    <fieldset id="modeSwitch" class="mode-switch">
+      <legend class="visually-hidden">Mode</legend>
+      <label><input type="radio" name="mode" value="create" checked><span>Create</span></label>
+      <label><input type="radio" name="mode" value="read"><span>Read</span></label>
+    </fieldset>
+
+    <!-- Read mode: read a QR code from an image (or the camera). Nothing is uploaded or saved. -->
+    <section id="readView" class="read-view" aria-labelledby="readHeading">
+      <h1 id="readHeading">Read a QR code</h1>
+      <div id="dropZone" class="drop-zone">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v11M7.5 8.5 12 4l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <p class="drop-title">Drop an image of a QR code here, or paste one (Ctrl+V or ⌘V).</p>
+        <div class="drop-actions">
+          <button id="chooseImage" type="button" class="btn primary">Choose image</button>
+        </div>
+        <input id="readFile" type="file" accept="image/*" hidden>
+        <p class="field-help">Images are read on this device. They’re never uploaded or saved.</p>
+      </div>
+      <canvas id="readPreview" class="read-preview" role="img" aria-label="The image that was read" hidden></canvas>
+      <p id="readStatus" class="message" role="status" aria-live="polite"></p>
+
+      <div id="readResult" class="read-result" hidden>
+        <h2 id="readTitle"></h2>
+        <p id="readLink" class="read-link" hidden></p>
+        <div id="readWarnings" class="read-warnings"></div>
+        <dl id="readFields" class="read-fields"></dl>
+        <div id="readActions" class="read-actions"></div>
+        <div class="read-raw">
+          <div class="label-row">
+            <h3>Raw text</h3>
+            <button id="copyRaw" type="button" class="btn">Copy text</button>
+          </div>
+          <pre id="readRaw" class="mono"></pre>
+        </div>
+        <p id="readActionStatus" class="action-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
     <!-- Left column: type tabs, inputs, appearance -->
-    <section class="form-col" aria-labelledby="formHeading">
+    <section class="form-col create-only" aria-labelledby="formHeading">
       <h1 id="formHeading">Create a QR code</h1>
 
       <div class="tabs" role="tablist" aria-label="QR code type">
@@ -241,7 +288,7 @@
     </section>
 
     <!-- Right column: live preview + actions -->
-    <section class="preview-col" aria-labelledby="previewHeading">
+    <section class="preview-col create-only" aria-labelledby="previewHeading">
       <h2 id="previewHeading" class="visually-hidden">Preview</h2>
       <div class="preview-frame">
         <canvas id="qrCanvas" role="img" aria-label="QR code" hidden></canvas>
@@ -273,7 +320,7 @@
     </section>
 
     <!-- Full width: recent history -->
-    <section class="history" aria-labelledby="historyHeading">
+    <section class="history create-only" aria-labelledby="historyHeading">
       <div class="history-head">
         <h2 id="historyHeading">Recent</h2>
         <button id="clearHistory" type="button" class="link-btn" disabled>Clear history</button>
