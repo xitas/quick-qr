@@ -1,18 +1,21 @@
 /* ============================================================
    Quick QR — read.js
    The Create / Read switch, and Read mode: read a QR code from an image
-   (upload, drag and drop, or paste) and show what it contains.
-   Images are read on this device only. They are never uploaded or saved.
+   (upload, drag and drop, or paste) or from the camera, and show what it
+   contains. Images and camera frames are read on this device only. They
+   are never uploaded, recorded or saved.
    Decoded text is untrusted: it is only ever put on the page as plain text
    (textContent), links are never opened automatically, and only http(s)
    links can be opened at all.
-   Depends on: QrParse, Scan, Store
+   Depends on: QrParse, Scan, Store, Camera
    Exposes: Reader
    ============================================================ */
 var Reader = (() => {
   'use strict';
 
   const MAX_IMAGE_SIDE = 1600;   // phone photos are shrunk to this before decoding
+  const MAX_FRAME_SIDE = 640;    // camera frames are shrunk to this before decoding
+  const FRAME_INTERVAL_MS = 100; // about 10 frames a second
   const NOT_FOUND = 'No QR code found. Try a sharper, closer photo with the whole code in view.';
 
   const $ = (sel) => document.querySelector(sel);
@@ -33,6 +36,7 @@ var Reader = (() => {
     document.documentElement.dataset.mode = next;
     els.modeRadios.forEach((r) => { r.checked = r.value === next; });
     if (save) Store.set(Store.KEYS.mode, next);
+    if (next !== 'read') stopCamera();
     if (prev !== next && hooks.onModeChange) hooks.onModeChange(next, prev);
   }
 
@@ -127,6 +131,7 @@ var Reader = (() => {
 
   // Read a QR code from an image file or pasted image.
   async function readImage(blob) {
+    stopCamera();
     const token = ++readToken;
     if (hooks.onReadStart) hooks.onReadStart();
     hideResult();
@@ -152,6 +157,123 @@ var Reader = (() => {
       return;
     }
     showResult(text);
+  }
+
+  /* ------------------------------------------------------------
+   * Camera: ask for permission only on click, read about 10 shrunk frames a
+   * second, and stop as soon as a code is read. The camera is always
+   * released: on a result, on Stop, when leaving Read mode, when the tab is
+   * hidden and when the page is closed.
+   * ------------------------------------------------------------ */
+  let frameTimer = null;
+  let cameraList = [];
+  let cameraIndex = 0;
+  let torchOn = false;
+
+  function stopCamera() {
+    clearTimeout(frameTimer);
+    frameTimer = null;
+    if (!els) return;
+    Camera.stop(els.video);
+    torchOn = false;
+    els.torch.setAttribute('aria-pressed', 'false');
+    els.cameraPanel.hidden = true;
+    els.startCamera.hidden = false;
+  }
+
+  function grabFrame() {
+    const v = els.video;
+    if (v.readyState < 2 || !v.videoWidth) return null;
+    const scale = Math.min(1, MAX_FRAME_SIDE / Math.max(v.videoWidth, v.videoHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * scale);
+    c.height = Math.round(v.videoHeight * scale);
+    c.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  function scanFrames(token) {
+    frameTimer = setTimeout(async () => {
+      if (token !== readToken || !Camera.active) return;
+      const frame = grabFrame();
+      const text = frame ? await Scan.decodeCanvas(frame) : null;
+      if (token !== readToken || !Camera.active) return;
+      if (text !== null) {
+        stopCamera();
+        showPreview(frame);
+        showResult(text);
+        return;
+      }
+      scanFrames(token);
+    }, FRAME_INTERVAL_MS);
+  }
+
+  async function startCamera({ deviceId = null } = {}) {
+    const blocked = Camera.unavailable({
+      protocol: location.protocol,
+      hasGetUserMedia: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+    });
+    if (blocked) {
+      setStatus(Camera.MESSAGES[blocked], 'error');
+      return;
+    }
+    const token = ++readToken;
+    hideResult();
+    els.preview.hidden = true;
+    setStatus('Starting the camera…', 'info');
+    let info;
+    try {
+      info = await Camera.start(els.video, { deviceId });
+    } catch (e) {
+      if (token === readToken) {
+        stopCamera();
+        setStatus(Camera.messageFor(e), 'error');
+      }
+      return;
+    }
+    if (token !== readToken) { Camera.stop(els.video); return; }
+    els.cameraPanel.hidden = false;
+    els.startCamera.hidden = true;
+    els.torch.hidden = !info.torch;
+    setStatus('Point the camera at a QR code.', 'info');
+    // Device names are only listed after permission is given.
+    cameraList = await Camera.cameras();
+    cameraIndex = Math.max(0, cameraList.findIndex((d) => d.deviceId === info.deviceId));
+    els.switchCamera.hidden = cameraList.length < 2;
+    els.stopCamera.focus();
+    scanFrames(token);
+  }
+
+  function wireCamera() {
+    els.startCamera.addEventListener('click', () => startCamera());
+    els.stopCamera.addEventListener('click', () => {
+      readToken++;
+      stopCamera();
+      setStatus('Camera stopped.', 'info');
+      els.startCamera.focus();
+    });
+    els.switchCamera.addEventListener('click', () => {
+      if (cameraList.length < 2) return;
+      cameraIndex = (cameraIndex + 1) % cameraList.length;
+      startCamera({ deviceId: cameraList[cameraIndex].deviceId });
+    });
+    els.torch.addEventListener('click', async () => {
+      try {
+        await Camera.setTorch(!torchOn);
+        torchOn = !torchOn;
+        els.torch.setAttribute('aria-pressed', String(torchOn));
+      } catch {
+        els.torch.hidden = true;
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && Camera.active) {
+        readToken++;
+        stopCamera();
+        setStatus('The camera was turned off while the page was hidden. Start it again when you’re ready.', 'info');
+      }
+    });
+    window.addEventListener('pagehide', () => stopCamera());
   }
 
   /* ------------------------------------------------------------
@@ -326,12 +448,19 @@ var Reader = (() => {
       raw: $('#readRaw'),
       copyRaw: $('#copyRaw'),
       actionStatus: $('#readActionStatus'),
+      startCamera: $('#startCamera'),
+      cameraPanel: $('#cameraPanel'),
+      video: $('#cameraVideo'),
+      switchCamera: $('#switchCamera'),
+      torch: $('#torchButton'),
+      stopCamera: $('#stopCamera'),
     };
     els.modeRadios.forEach((r) => r.addEventListener('change', () => { if (r.checked) setMode(r.value); }));
     els.copyRaw.addEventListener('click', () => { if (current) copyText(current.text, 'Text'); });
     wireInputs();
+    wireCamera();
     setMode(getMode(), { save: false });
   }
 
-  return { init, setMode, getMode, readImage, showResult, setStatus, NOT_FOUND };
+  return { init, setMode, getMode, readImage, showResult, setStatus, startCamera, stopCamera, NOT_FOUND };
 })();

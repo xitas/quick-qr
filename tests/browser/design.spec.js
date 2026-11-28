@@ -39,6 +39,21 @@ const STATES = {
     await readGenerated(page, 'WIFI:T:WPA;S:Home;P:secret12;H:true;;');
     await page.getByRole('button', { name: 'Show password' }).click();
   },
+  'read: camera on': async (page) => {
+    await page.getByRole('radio', { name: 'Read' }).check();
+    // A canvas stream stands in for the camera (the design projects have no fake camera).
+    await page.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const c = document.createElement('canvas');
+        c.width = 640;
+        c.height = 480;
+        c.getContext('2d').fillRect(0, 0, 640, 480);
+        return c.captureStream(5);
+      };
+    });
+    await page.getByRole('button', { name: 'Scan with camera' }).click();
+    await expect(page.locator('#cameraPanel')).toBeVisible();
+  },
   'read: nothing found': async (page) => {
     await page.getByRole('radio', { name: 'Read' }).check();
     const blank = await page.evaluate(() => {

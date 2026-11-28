@@ -29,6 +29,9 @@
   --msg-border: #8c8c8c;        /* warning border */
   --meter-track: #e2e2e2;
   --meter-fill: #1f1f1f;
+  --camera-bg: #1f1f1f;         /* behind the camera picture while it starts */
+  --camera-guide: rgba(245, 245, 245, .9);
+  --camera-shade: rgba(0, 0, 0, .35);
   --tab-shadow: 0 1px 3px rgba(0, 0, 0, .12);
   --canvas-shadow: 0 2px 10px rgba(0, 0, 0, .08);
   --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .06);
@@ -56,6 +59,9 @@
   --msg-border: #7a7a7a;
   --meter-track: #3a3a3a;
   --meter-fill: #e8e8e8;
+  --camera-bg: #141414;
+  --camera-guide: rgba(245, 245, 245, .9);
+  --camera-shade: rgba(0, 0, 0, .45);
   --tab-shadow: 0 1px 3px rgba(0, 0, 0, .45);
   --canvas-shadow: 0 2px 10px rgba(0, 0, 0, .35);
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
@@ -585,6 +591,30 @@ a.btn { display: inline-block; color: inherit; text-decoration: none; text-align
   border: 1px solid var(--border); border-radius: var(--radius-sm);
 }
 .read-raw .btn { padding: 6px 12px; font-size: .85rem; }
+
+/* Camera */
+.camera-panel { display: grid; gap: 12px; justify-items: center; }
+.camera-frame {
+  position: relative;
+  width: 100%; max-width: 480px;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--camera-bg);
+  border-radius: var(--radius);
+}
+.camera-frame video { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* A square to aim at, with the rest of the picture slightly darkened. */
+.camera-guide {
+  position: absolute; left: 50%; top: 50%;
+  width: 60%; aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--camera-guide);
+  border-radius: 14px;
+  box-shadow: 0 0 0 999px var(--camera-shade);
+  pointer-events: none;
+}
+.camera-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.camera-controls .btn[aria-pressed="true"] { background: var(--solid); border-color: var(--solid); color: var(--solid-text); }
 
 /* ---------- Footer ---------- */
 .footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 20px 16px 32px; }

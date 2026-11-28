@@ -41,7 +41,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm ci
-      - run: npx playwright test --project=${{ matrix.browser }}
+      # The browser's own tests, and its camera tests (run with a fake camera).
+      - run: npx playwright test --project=${{ matrix.browser }} --project=${{ matrix.browser }}-camera
       - name: Upload trace and screenshot of failed tests
         if: failure()
         uses: actions/upload-artifact@v4

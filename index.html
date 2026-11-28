@@ -46,8 +46,9 @@
       8. contrast.js        → Contrast     (color contrast checks, pure)
       9. storage.js         → Store        (safe localStorage, history; uses QrTypes)
      10. theme.js           → Theme        (theme switching; uses Store)
-     11. read.js            → Reader       (Create / Read switch and Read mode; uses QrParse, Scan, Store)
-     12. app.js             →              (page UI; uses all of the above)
+     11. camera.js          → Camera       (starts and stops the camera for Read mode)
+     12. read.js            → Reader       (Create / Read switch and Read mode; uses QrParse, Scan, Store, Camera)
+     13. app.js             →              (page UI; uses all of the above)
   -->
   <script src="assets/vendor/qrcode-generator/qrcode.js" defer></script>
   <script src="assets/js/jsqr-capture.js" defer></script>
@@ -59,6 +60,7 @@
   <script src="assets/js/contrast.js" defer></script>
   <script src="assets/js/storage.js" defer></script>
   <script src="assets/js/theme.js" defer></script>
+  <script src="assets/js/camera.js" defer></script>
   <script src="assets/js/read.js" defer></script>
   <script src="assets/js/app.js" defer></script>
 </head>
@@ -106,9 +108,22 @@
         <p class="drop-title">Drop an image of a QR code here, or paste one (Ctrl+V or ⌘V).</p>
         <div class="drop-actions">
           <button id="chooseImage" type="button" class="btn primary">Choose image</button>
+          <button id="startCamera" type="button" class="btn">Scan with camera</button>
         </div>
         <input id="readFile" type="file" accept="image/*" hidden>
         <p class="field-help">Images are read on this device. They’re never uploaded or saved.</p>
+      </div>
+      <!-- Camera: frames are read on this device and never recorded or saved. -->
+      <div id="cameraPanel" class="camera-panel" hidden>
+        <div class="camera-frame">
+          <video id="cameraVideo" muted playsinline aria-label="Camera view"></video>
+          <span class="camera-guide" aria-hidden="true"></span>
+        </div>
+        <div class="camera-controls">
+          <button id="switchCamera" type="button" class="btn" hidden>Switch camera</button>
+          <button id="torchButton" type="button" class="btn" aria-pressed="false" hidden>Torch</button>
+          <button id="stopCamera" type="button" class="btn primary">Stop</button>
+        </div>
       </div>
       <canvas id="readPreview" class="read-preview" role="img" aria-label="The image that was read" hidden></canvas>
       <p id="readStatus" class="message" role="status" aria-live="polite"></p>

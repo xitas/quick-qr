@@ -9,4 +9,6 @@ module.exports = {
   fullyParallel: false,
   workers: 1,
   reporter: 'list',
+  // Only the plain browsers; the camera projects have nothing to time.
+  projects: base.projects.filter((p) => p.name === 'chromium' || p.name === 'firefox'),
 };

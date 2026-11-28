@@ -1,11 +1,15 @@
 // @ts-check
 const { defineConfig, devices } = require('@playwright/test');
+const { FAKE_CAMERA_FILE } = require('./tests/browser/fake-camera.js');
 
 const PORT = 4173;
+const CAMERA_TESTS = /camera\.spec\.js$/;
 
 module.exports = defineConfig({
   testDir: 'tests/browser',
   outputDir: 'test-results',
+  // Writes the fake camera's video file (a QR code) before any browser starts.
+  globalSetup: require.resolve('./tests/browser/fake-camera.js'),
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,
@@ -17,8 +21,36 @@ module.exports = defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'chromium', testIgnore: CAMERA_TESTS, use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', testIgnore: CAMERA_TESTS, use: { ...devices['Desktop Firefox'] } },
+    // Camera tests run in browsers launched with a fake camera.
+    {
+      name: 'chromium-camera',
+      testMatch: CAMERA_TESTS,
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: {
+          args: [
+            '--use-fake-ui-for-media-stream',
+            '--use-fake-device-for-media-stream',
+            `--use-file-for-fake-video-capture=${FAKE_CAMERA_FILE}`,
+          ],
+        },
+      },
+    },
+    {
+      name: 'firefox-camera',
+      testMatch: CAMERA_TESTS,
+      use: {
+        ...devices['Desktop Firefox'],
+        launchOptions: {
+          firefoxUserPrefs: {
+            'media.navigator.streams.fake': true,
+            'media.navigator.permission.disabled': true,
+          },
+        },
+      },
+    },
   ],
   webServer: {
     command: 'node tests/browser/server.js',
