@@ -17,6 +17,9 @@ globalThis.qrcode = require(LIB);
 globalThis.jsQR = require(path.join(ROOT, 'assets', 'vendor', 'jsqr', 'jsQR.js'));
 
 const QrTypes = require(path.join(JS, 'qr-types.js'));
+// qr-parse.js uses QrTypes as a global, as in the browser.
+globalThis.QrTypes = QrTypes;
+const QrParse = require(path.join(JS, 'qr-parse.js'));
 const Contrast = require(path.join(JS, 'contrast.js'));
 const Render = require(path.join(JS, 'render.js'));
 const Scan = require(path.join(JS, 'scan.js'));
@@ -42,4 +45,4 @@ function loadStore(localStorage = fakeLocalStorage()) {
   return { Store: context.Store, localStorage };
 }
 
-module.exports = { ROOT, QrTypes, Contrast, Render, Scan, loadStore, fakeLocalStorage };
+module.exports = { ROOT, QrTypes, QrParse, Contrast, Render, Scan, loadStore, fakeLocalStorage };
