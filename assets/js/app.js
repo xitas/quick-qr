@@ -527,16 +527,21 @@
     els.clearHistory.disabled = list.length === 0;
   }
 
-  function loadEntry(entry) {
-    saveHistoryLater.cancel();
-    els.panels.forEach((panel) => { panel.hidden = panel.dataset.type !== entry.type; });
+  // Show a type's tab and panel without drawing yet (the caller fills the fields first).
+  function showTab(type) {
+    els.panels.forEach((panel) => { panel.hidden = panel.dataset.type !== type; });
     els.tabs.forEach((tab) => {
-      const selected = tab.dataset.type === entry.type;
+      const selected = tab.dataset.type === type;
       tab.setAttribute('aria-selected', String(selected));
       tab.tabIndex = selected ? 0 : -1;
     });
-    state.type = entry.type;
+    state.type = type;
     state.draftId = null;
+  }
+
+  function loadEntry(entry) {
+    saveHistoryLater.cancel();
+    showTab(entry.type);
     writeFields(entry.type, entry.fields || {});
     writeCustomization(entry);
     renderDebounced.cancel();
@@ -548,6 +553,21 @@
       showFormMessage({ status: 'empty', field: 'password', message: 'The password wasn’t saved. Type it again.' });
       els.wifiPassword.focus();
     }
+  }
+
+  // From Read mode: make a code from what was read. The fields come from
+  // QrParse, so building them gives the same payload. A WiFi password is filled
+  // in, but history still leaves it out unless the user turned that option on.
+  function createFrom(parsed) {
+    Reader.setMode('create');
+    saveHistoryLater.cancel();
+    showTab(parsed.type);
+    writeFields(parsed.type, parsed.fields);
+    renderDebounced.cancel();
+    render();
+    const first = $('input:not([type="hidden"]):not(:disabled), textarea, select', panelFor(parsed.type));
+    if (first) first.focus();
+    announce('Filled in from the code you read');
   }
 
   els.clearHistory.addEventListener('click', () => {
@@ -569,7 +589,7 @@
   }
 
   Theme.init(els.themeSwitch);
-  Reader.init();
+  Reader.init({ onCreateFrom: createFrom });
 
   // Passwords saved by older versions (or while the option was on) are removed
   // unless the user has chosen to keep them. This only happens once, so the

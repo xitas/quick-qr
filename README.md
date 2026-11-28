@@ -12,7 +12,7 @@ A simple QR code generator that runs entirely in your browser. Nothing you type 
 - **Capacity meter:** shows how full the code is, its version and its number of modules
 - **Export:** download as PNG or SVG, or copy the image to the clipboard
 - **Scan check:** every code is read back after it's drawn, with ✓ when it scans or ⚠ and the likely reason when it doesn't
-- **Read mode:** read a QR code from an image (upload, drag and drop or paste) or with the camera. It shows the contents as plain text, with readable fields for links, WiFi, contacts, email, phone, SMS and locations. Links are never opened automatically, and anything that isn't an http or https link, or that uses lookalike characters, gets a warning
+- **Read mode:** read a QR code from an image (upload, drag and drop or paste) or with the camera. It shows the contents as plain text, with readable fields for links, WiFi, contacts, email, phone, SMS and locations. Links are never opened automatically, and anything that isn't an http or https link, or that uses lookalike characters, gets a warning. **Create a code from this** opens the matching Create tab with the fields filled in
 - **History:** the last 10 codes are saved in your browser; click one to reload it. WiFi passwords are left out unless you choose to keep them
 - **Checks:** inline messages for invalid input, a warning when colors have too little contrast, and a warning (with a one-click fix) when the code is too dense for its size to scan
 - **Crisp output:** every module is a whole number of pixels, so codes scan reliably at any size

@@ -373,7 +373,10 @@ var Reader = (() => {
         announce('Contact downloaded');
       }));
     }
-    if (hooks.extraActions) actions.push(...hooks.extraActions(parsed));
+    if (hooks.onCreateFrom) {
+      // Switch to Create with the right tab and fields filled in (see app.js).
+      actions.push(button('Create a code from this', () => hooks.onCreateFrom(parsed)));
+    }
     els.actions.replaceChildren(...actions);
     els.actions.hidden = actions.length === 0;
 

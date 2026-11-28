@@ -348,3 +348,27 @@ describe('describe(): what Read mode shows', () => {
     assert.equal(rows('WIFI:S:<b>bold</b>;;')[0][1], '<b>bold</b>');
   });
 });
+
+describe('read, then create: the parsed fields build the same payload', () => {
+  test('kinds without their own tab use the Text tab with the exact text', () => {
+    for (const raw of ['https://example.com/a?b=1#c', 'SMSTO:+15551234567:Hello', 'sms:+15551234567?body=Hi',
+      'geo:51.5,-0.12?q=Big+Ben', 'Hello world', 'اردو 😀', 'javascript:alert(1)']) {
+      const p = QrParse.parse(raw);
+      assert.equal(p.type, 'text', raw);
+      assert.equal(build(p.type, p.fields).payload, raw, raw);
+    }
+  });
+
+  test('our own codes of every type come back exactly', () => {
+    const payloads = [
+      'WIFI:T:WPA;S:My\\;Net;P:p\\:ss\\\\word;H:true;;', 'WIFI:T:nopass;S:Cafe;;', 'WIFI:T:WEP;S:Old;P:abcde;;',
+      'tel:+15551234567', 'mailto:a%3Fb@example.com?subject=Hi%20%26%20bye&body=Line%201%0ALine%202',
+      'BEGIN:VCARD\r\nVERSION:3.0\r\nN:O\\\\Brien\\, Jr.;Jo\\;hn;;;\r\nFN:Jo\\;hn O\\\\Brien\\, Jr.\r\nORG:Acme\\; Inc\r\nTEL;TYPE=CELL:+442079460958\r\nEMAIL:jo@example.co.uk\r\nEND:VCARD',
+    ];
+    for (const raw of payloads) {
+      const p = QrParse.parse(raw);
+      assert.notEqual(p.type, 'text', raw);
+      assert.equal(build(p.type, p.fields).payload, raw, raw);
+    }
+  });
+});
