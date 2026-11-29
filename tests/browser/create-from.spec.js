@@ -34,8 +34,9 @@ const CASES = [
     { '#email-address': 'hi@example.com', '#email-subject': 'Q&A 😀', '#email-body': 'Line 1\nLine 2' }],
   ['contact', 'BEGIN:VCARD\r\nVERSION:3.0\r\nN:Doe;Jane;;;\r\nFN:Jane Doe\r\nORG:Acme\\, Inc\r\nTEL;TYPE=CELL:+15551234567\r\nEMAIL:jane@example.com\r\nEND:VCARD', 'vcard',
     { '#vcard-first': 'Jane', '#vcard-last': 'Doe', '#vcard-company': 'Acme, Inc', '#vcard-phone': '+15551234567', '#vcard-email': 'jane@example.com' }],
-  ['SMS (no SMS tab: kept as text)', 'SMSTO:+15551234567:Running late', 'text', { '#text-content': 'SMSTO:+15551234567:Running late' }],
-  ['location (kept as text)', 'geo:51.5007,-0.1246?q=Big+Ben', 'text', { '#text-content': 'geo:51.5007,-0.1246?q=Big+Ben' }],
+  ['SMS', 'SMSTO:+15551234567:Running late: 10 min', 'sms', { '#sms-phone': '+15551234567', '#sms-message': 'Running late: 10 min' }],
+  ['location', 'geo:51.5007,-0.1246?q=51.5007,-0.1246(Big%20Ben%20%28London%29)', 'geo',
+    { '#geo-lat': '51.5007', '#geo-lng': '-0.1246', '#geo-name': 'Big Ben (London)' }],
 ];
 
 for (const [name, payload, tab, fields] of CASES) {

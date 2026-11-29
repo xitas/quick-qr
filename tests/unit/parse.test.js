@@ -13,6 +13,8 @@ const DEFAULTS = {
   phone: { phone: '' },
   email: { email: '', subject: '', body: '' },
   vcard: { first: '', last: '', phone: '', email: '', company: '' },
+  sms: { phone: '', message: '' },
+  geo: { lat: '', lng: '', name: '' },
 };
 const build = (type, fields) => QrTypes.TYPES[type].build({ ...DEFAULTS[type], ...fields });
 
@@ -30,6 +32,8 @@ function canonical(type, f) {
       phone: f.phone.trim() ? QrTypes.normalisePhone(f.phone.trim()) : '',
       email: f.email.trim(), company: f.company.trim(),
     };
+    case 'sms': return { phone: QrTypes.normalisePhone(f.phone.trim()), message: f.message.trim() };
+    case 'geo': return { lat: QrTypes.normaliseNumber(f.lat), lng: QrTypes.normaliseNumber(f.lng), name: f.name.trim() };
     default: throw new Error(type);
   }
 }
@@ -78,6 +82,16 @@ describe('fuzz: random fields with special characters and emoji', () => {
       phone: rand() < 0.7 ? genPhone() : '',
       email: rand() < 0.7 ? genEmail().replace(/[;,]/g, '') : '',
     }),
+    sms: () => ({ phone: genPhone(), message: str(0, 40) }),
+    geo: () => {
+      // Random coordinates written with "." or "," and 0–6 decimals.
+      const coord = (max) => {
+        const v = (rand() * 2 - 1) * max;
+        const s = v.toFixed(Math.floor(rand() * 7));
+        return rand() < 0.3 ? s.replace('.', ',') : s;
+      };
+      return { lat: coord(90), lng: coord(180), name: rand() < 0.6 ? str(0, 20) : '' };
+    },
   };
 
   for (const type of Object.keys(generators)) {
@@ -174,8 +188,8 @@ describe('codes made by other apps', () => {
     const s2 = parse('sms:+15551234567?body=Hi%20there');
     assert.deepEqual({ ...s2.details }, { phone: '+15551234567', body: 'Hi there' });
     assert.equal(parse('sms:+15551234567;?&body=iOS').details.body, 'iOS');
-    // No SMS tab: making it again keeps the exact text.
-    assert.deepEqual({ type: s1.type, ...s1.fields }, { type: 'text', content: 'SMSTO:+15551234567:Hello: there' });
+    // SMS has its own tab now.
+    assert.deepEqual({ type: s1.type, ...s1.fields }, { type: 'sms', phone: '+15551234567', message: 'Hello: there' });
   });
 
   test('geo:', () => {
@@ -351,8 +365,7 @@ describe('describe(): what Read mode shows', () => {
 
 describe('read, then create: the parsed fields build the same payload', () => {
   test('kinds without their own tab use the Text tab with the exact text', () => {
-    for (const raw of ['https://example.com/a?b=1#c', 'SMSTO:+15551234567:Hello', 'sms:+15551234567?body=Hi',
-      'geo:51.5,-0.12?q=Big+Ben', 'Hello world', 'اردو 😀', 'javascript:alert(1)']) {
+    for (const raw of ['https://example.com/a?b=1#c', 'Hello world', 'اردو 😀', 'javascript:alert(1)']) {
       const p = QrParse.parse(raw);
       assert.equal(p.type, 'text', raw);
       assert.equal(build(p.type, p.fields).payload, raw, raw);

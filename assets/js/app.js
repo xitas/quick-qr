@@ -334,6 +334,14 @@
       return;
     }
     if (e.target === els.wifiSecurity) syncWifiSecurity();
+    // A pasted "latitude, longitude" pair fills both Location boxes.
+    if ((e.target.id === 'geo-lat' || e.target.id === 'geo-lng') && e.type === 'input') {
+      const pair = QrTypes.splitCoordinatePair(e.target.value);
+      if (pair) {
+        $('#geo-lat').value = pair.lat;
+        $('#geo-lng').value = pair.lng;
+      }
+    }
     if (e.target.closest('[role="tabpanel"]')) {
       renderDebounced();
     } else {

@@ -35,15 +35,17 @@ for (const mode of ['file', 'http']) {
     test('tabs work with the keyboard (arrows, Home, End)', async ({ page }) => {
       await openApp(page, mode);
       await page.locator('#tab-text').focus();
-      const steps = [['ArrowRight', 'wifi'], ['ArrowRight', 'phone'], ['End', 'vcard'], ['ArrowRight', 'text'],
-        ['ArrowLeft', 'vcard'], ['Home', 'text'], ['ArrowLeft', 'vcard']];
+      // The last tab is whichever comes last in the list, so read it from the page.
+      const last = await page.locator('[role=tab]').last().getAttribute('data-type');
+      const steps = [['ArrowRight', 'wifi'], ['ArrowRight', 'phone'], ['End', last], ['ArrowRight', 'text'],
+        ['ArrowLeft', last], ['Home', 'text'], ['ArrowLeft', last]];
       for (const [key, type] of steps) {
         await page.keyboard.press(key);
         await expect(page.locator(`#tab-${type}`)).toBeFocused();
         await expect(page.locator(`#tab-${type}`)).toHaveAttribute('tabindex', '0');
         await expect(page.locator(`#panel-${type}`)).toBeVisible();
       }
-      await expect(page.locator('[role=tab][tabindex="-1"]')).toHaveCount(4);
+      await expect(page.locator('[role=tab][tabindex="0"]')).toHaveCount(1);
     });
 
     test('invalid input shows the message and highlights the field', async ({ page }) => {

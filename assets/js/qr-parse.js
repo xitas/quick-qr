@@ -313,7 +313,7 @@ var QrParse = (() => {
       }
     }
     if (number === null || body === null || !/\d/.test(number || '')) return null;
-    return { kind: 'sms', type: 'text', fields: null, details: { phone: number, body } };
+    return { kind: 'sms', type: 'sms', fields: { phone: number, message: body }, details: { phone: number, body } };
   }
 
   // geo:lat,lon[,alt][;params][?q=label]
@@ -331,7 +331,16 @@ var QrParse = (() => {
         if (k.toLowerCase() === 'q') label = decodePercent(v.replace(/\+/g, ' ')) || '';
       }
     }
-    return { kind: 'geo', type: 'text', fields: null, details: { lat, lon, alt: coords.length === 3 ? alt : null, label } };
+    // "?q=lat,lng(Name)" (what Quick QR and many apps write): the name is in brackets.
+    const named = /^\s*-?[\d.]+\s*,\s*-?[\d.]+\s*\(([\s\S]*)\)\s*$/.exec(label);
+    if (named) label = named[1];
+    else if (/^\s*-?[\d.]+\s*,\s*-?[\d.]+\s*$/.test(label)) label = '';
+    return {
+      kind: 'geo',
+      type: 'geo',
+      fields: { lat: coords[0].trim(), lng: coords[1].trim(), name: label },
+      details: { lat, lon, alt: coords.length === 3 ? alt : null, label },
+    };
   }
 
   // Any single token that looks like "scheme:something" and parses as a URL.
@@ -519,6 +528,8 @@ var QrParse = (() => {
       phone: { phone: '' },
       email: { email: '', subject: '', body: '' },
       vcard: { first: '', last: '', phone: '', email: '', company: '' },
+      sms: { phone: '', message: '' },
+      geo: { lat: '', lng: '', name: '' },
     }[type];
   }
 

@@ -75,6 +75,40 @@ var QrTypes = (() => {
     return payload + ';';
   }
 
+  /* ------------------------------------------------------------
+   * Coordinates for the Location type. Both "." and "," work as the decimal
+   * mark, and a pasted "lat, lng" pair is recognised. Nothing is looked up.
+   * ------------------------------------------------------------ */
+  const NUMBER_RE = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/;
+
+  // "51,5" → "51.5"; "+0.120" → "0.120". Returns null if it isn't a plain number.
+  function normaliseNumber(raw) {
+    const t = String(raw).trim();
+    if (!NUMBER_RE.test(t)) return null;
+    let s = t.replace(',', '.').replace(/^\+/, '');
+    if (s.startsWith('.')) s = '0' + s;
+    if (s.startsWith('-.')) s = '-0' + s.slice(1);
+    if (s.endsWith('.')) s = s.slice(0, -1);
+    return s;
+  }
+
+  // Split text like "51.5007, -0.1246" or "51,5007; -0,1246" into two numbers.
+  // A lone "51,5007" is one number with a decimal comma, not a pair.
+  function splitCoordinatePair(raw) {
+    const t = String(raw).trim();
+    let parts = null;
+    if (t.includes(';')) parts = t.split(';');
+    else if (/,\s|\s/.test(t)) parts = t.split(/\s*,\s+|\s+/);
+    else if (t.includes('.') && t.includes(',')) parts = t.split(',');
+    if (!parts || parts.length !== 2) return null;
+    const lat = normaliseNumber(parts[0]);
+    const lng = normaliseNumber(parts[1]);
+    return lat !== null && lng !== null ? { lat, lng } : null;
+  }
+
+  // geo: and the ?q= label need ( ) encoded too, which encodeURIComponent leaves alone.
+  const encodeGeoLabel = (s) => encodeURIComponent(s).replace(/[()!'*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+
   // Result constructors used by every type builder.
   const ok = (payload, summary, hint = '') => ({ status: 'ok', payload, summary, hint });
   const empty = (field, message) => ({ status: 'empty', field, message });
@@ -179,6 +213,46 @@ var QrTypes = (() => {
         return ok(lines.join('\r\n'), truncate(fullName, 80));
       },
     },
+
+    sms: {
+      label: 'SMS',
+      build(f) {
+        const raw = f.phone.trim();
+        if (!raw) return empty('phone', 'Enter the phone number the message should go to.');
+        const err = phoneError(raw);
+        if (err) return invalid('phone', err);
+        // SMSTO:number:message is read by most scanner apps. The message is
+        // everything after the second colon, so it needs no escaping.
+        const message = f.message.trim();
+        return ok(`SMSTO:${normalisePhone(raw)}:${message}`, raw);
+      },
+    },
+
+    geo: {
+      label: 'Location',
+      build(f) {
+        let latRaw = f.lat.trim();
+        let lngRaw = f.lng.trim();
+        // A pasted "lat, lng" pair in either box fills both.
+        const pair = splitCoordinatePair(latRaw) || (!latRaw && splitCoordinatePair(lngRaw));
+        if (pair && (!lngRaw || !latRaw || lngRaw === latRaw)) {
+          latRaw = pair.lat;
+          lngRaw = pair.lng;
+        }
+        if (!latRaw) return empty('lat', 'Enter the latitude, or paste “latitude, longitude” to fill both.');
+        if (!lngRaw) return empty('lng', 'Enter the longitude.');
+        const lat = normaliseNumber(latRaw);
+        if (lat === null) return invalid('lat', 'Latitude must be a number, like 51.5007.');
+        const lng = normaliseNumber(lngRaw);
+        if (lng === null) return invalid('lng', 'Longitude must be a number, like -0.1246.');
+        if (Math.abs(Number(lat)) > 90) return invalid('lat', 'Latitude must be between −90 and 90.');
+        if (Math.abs(Number(lng)) > 180) return invalid('lng', 'Longitude must be between −180 and 180.');
+        const name = f.name.trim();
+        let payload = `geo:${lat},${lng}`;
+        if (name) payload += `?q=${lat},${lng}(${encodeGeoLabel(name)})`;
+        return ok(payload, truncate(name || `${lat}, ${lng}`, 80));
+      },
+    },
   };
 
   return {
@@ -188,6 +262,8 @@ var QrTypes = (() => {
     EMAIL_RE,
     encodeMailtoAddress,
     wifiPayload,
+    normaliseNumber,
+    splitCoordinatePair,
     graphemes,
     phoneError,
     normalisePhone,

@@ -82,7 +82,7 @@ describe('loadHistory', () => {
     const good = entry();
     const saved = [
       null, 3, 'str', {}, [],
-      entry({ type: 'sms' }),
+      entry({ type: 'fax' }),
       entry({ type: undefined }),
       entry({ thumb: undefined }),
       entry({ thumb: 42 }),

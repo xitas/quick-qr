@@ -17,10 +17,13 @@ const SAMPLES = {
   phone: { fill: { '#phone-number': '+1 (555) 123-4567' } },
   email: { fill: { '#email-address': 'name@example.com', '#email-subject': 'Hi & bye 😀' } },
   vcard: { fill: { '#vcard-first': 'Zoë', '#vcard-last': 'O;Brien', '#vcard-company': 'Acme, Inc' } },
+  sms: { fill: { '#sms-phone': '+1 555 000 3333', '#sms-message': 'Table for 2: 7pm? 😀' } },
+  geo: { fill: { '#geo-lat': '51,5007', '#geo-lng': '-0,1246', '#geo-name': 'Big Ben (London)' } },
 };
 const FIELD_NAMES = {
   '#text-content': 'content', '#wifi-ssid': 'ssid', '#wifi-password': 'password', '#phone-number': 'phone',
   '#email-address': 'email', '#email-subject': 'subject', '#vcard-first': 'first', '#vcard-last': 'last', '#vcard-company': 'company',
+  '#sms-phone': 'phone', '#sms-message': 'message', '#geo-lat': 'lat', '#geo-lng': 'lng', '#geo-name': 'name',
 };
 const DEFAULTS = {
   text: { content: '' },
@@ -28,6 +31,8 @@ const DEFAULTS = {
   phone: { phone: '' },
   email: { email: '', subject: '', body: '' },
   vcard: { first: '', last: '', phone: '', email: '', company: '' },
+  sms: { phone: '', message: '' },
+  geo: { lat: '', lng: '', name: '' },
 };
 for (const [type, s] of Object.entries(SAMPLES)) {
   const fields = { ...DEFAULTS[type] };

@@ -155,6 +155,8 @@
         <button type="button" role="tab" id="tab-phone" data-type="phone" aria-selected="false" aria-controls="panel-phone" tabindex="-1">Phone</button>
         <button type="button" role="tab" id="tab-email" data-type="email" aria-selected="false" aria-controls="panel-email" tabindex="-1">Email</button>
         <button type="button" role="tab" id="tab-vcard" data-type="vcard" aria-selected="false" aria-controls="panel-vcard" tabindex="-1">Contact</button>
+        <button type="button" role="tab" id="tab-sms" data-type="sms" aria-selected="false" aria-controls="panel-sms" tabindex="-1">SMS</button>
+        <button type="button" role="tab" id="tab-geo" data-type="geo" aria-selected="false" aria-controls="panel-geo" tabindex="-1">Location</button>
       </div>
 
       <form id="qrForm" novalidate autocomplete="off">
@@ -245,6 +247,35 @@
           <div class="field">
             <label for="vcard-company">Company <span class="optional">(optional)</span></label>
             <input id="vcard-company" name="company" type="text">
+          </div>
+        </div>
+
+        <div class="panel" role="tabpanel" id="panel-sms" data-type="sms" aria-labelledby="tab-sms" hidden>
+          <div class="field">
+            <label for="sms-phone">Phone number</label>
+            <input id="sms-phone" name="phone" type="tel" placeholder="+1 555 123 4567" inputmode="tel">
+          </div>
+          <div class="field">
+            <label for="sms-message">Message <span class="optional">(optional)</span></label>
+            <textarea id="sms-message" name="message" rows="3"></textarea>
+          </div>
+        </div>
+
+        <div class="panel" role="tabpanel" id="panel-geo" data-type="geo" aria-labelledby="tab-geo" hidden>
+          <div class="field-row">
+            <div class="field">
+              <label for="geo-lat">Latitude</label>
+              <input id="geo-lat" name="lat" type="text" inputmode="decimal" placeholder="51.5007" spellcheck="false" aria-describedby="geoHelp">
+            </div>
+            <div class="field">
+              <label for="geo-lng">Longitude</label>
+              <input id="geo-lng" name="lng" type="text" inputmode="decimal" placeholder="-0.1246" spellcheck="false" aria-describedby="geoHelp">
+            </div>
+          </div>
+          <p id="geoHelp" class="field-help">Paste “latitude, longitude” into either box to fill both. Nothing is looked up online.</p>
+          <div class="field">
+            <label for="geo-name">Name <span class="optional">(optional)</span></label>
+            <input id="geo-name" name="name" type="text" placeholder="Big Ben">
           </div>
         </div>
 
