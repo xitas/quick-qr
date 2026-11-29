@@ -215,6 +215,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ---------- Form fields ---------- */
 form { display: grid; gap: 18px; }
 .panel { display: grid; gap: 14px; animation: fade-in .2s var(--ease); }
+.address-group { display: grid; gap: 10px; }
+.address-group > legend { margin-bottom: 4px; }
 
 .field { display: grid; gap: 6px; min-width: 0; }
 .field-row { display: flex; gap: 12px; flex-wrap: wrap; }

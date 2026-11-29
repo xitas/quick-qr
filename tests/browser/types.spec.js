@@ -74,6 +74,20 @@ test.describe('Location', () => {
   });
 });
 
+test('Contact: job title, website, address and note are added to the card', async ({ page }) => {
+  const { QrTypes } = require('../helpers/app.js');
+  const fields = {
+    first: 'Jane', last: 'Doe', phone: '', email: '', company: 'Acme', title: 'Head of Design, R&D',
+    url: 'https://example.com/jane', street: '1 Main St; Unit 2', city: 'Springfield', region: 'IL',
+    postal: '62701', country: 'USA', note: 'Met at the conference.\nLikes coffee ☕',
+  };
+  await openApp(page);
+  await page.locator('#tab-vcard').click();
+  for (const [name, value] of Object.entries(fields)) if (value) await page.locator(`#vcard-${name}`).fill(value);
+  const payload = QrTypes.TYPES.vcard.build(fields).payload;
+  expect(await settledCode(page)).toEqual({ jsqr: payload, zxing: payload });
+});
+
 test.describe('Event', () => {
   // A fixed time zone, so the UTC conversion can be checked: Karachi is UTC+5.
   test.use({ timezoneId: 'Asia/Karachi' });

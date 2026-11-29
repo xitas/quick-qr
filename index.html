@@ -249,6 +249,45 @@
             <label for="vcard-company">Company <span class="optional">(optional)</span></label>
             <input id="vcard-company" name="company" type="text">
           </div>
+          <div class="field">
+            <label for="vcard-title">Job title <span class="optional">(optional)</span></label>
+            <input id="vcard-title" name="title" type="text">
+          </div>
+          <div class="field">
+            <label for="vcard-url">Website <span class="optional">(optional)</span></label>
+            <input id="vcard-url" name="url" type="url" inputmode="url" placeholder="https://example.com" spellcheck="false">
+          </div>
+          <fieldset class="field address-group">
+            <legend>Address <span class="optional">(optional)</span></legend>
+            <div class="field">
+              <label for="vcard-street">Street</label>
+              <input id="vcard-street" name="street" type="text" autocomplete="off">
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="vcard-city">City</label>
+                <input id="vcard-city" name="city" type="text">
+              </div>
+              <div class="field">
+                <label for="vcard-region">State or region</label>
+                <input id="vcard-region" name="region" type="text">
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="vcard-postal">Postal code</label>
+                <input id="vcard-postal" name="postal" type="text">
+              </div>
+              <div class="field">
+                <label for="vcard-country">Country</label>
+                <input id="vcard-country" name="country" type="text">
+              </div>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label for="vcard-note">Note <span class="optional">(optional)</span></label>
+            <textarea id="vcard-note" name="note" rows="2"></textarea>
+          </div>
         </div>
 
         <div class="panel" role="tabpanel" id="panel-sms" data-type="sms" aria-labelledby="tab-sms" hidden>

@@ -124,8 +124,8 @@ var QrTypes = (() => {
   };
 
   // Fold a content line at 75 bytes (RFC 5545 3.1, and RFC 2425 for vCard):
-  // continuation lines start
-  // with one space. Splits only between characters, never inside a UTF-8 one.
+  // continuation lines start with one space. Splits only between characters,
+  // never inside a UTF-8 one.
   function foldLine(line) {
     const out = [];
     let cur = '';
@@ -268,7 +268,10 @@ var QrTypes = (() => {
         if (/[;,]/.test(email)) {
           return invalid('email', 'Email addresses in a contact card can’t contain ; or ,');
         }
+        const website = (f.url || '').trim();
+        if (/\s/.test(website)) return invalid('url', 'Website addresses can’t contain spaces.');
         const fullName = [first, last].filter(Boolean).join(' ');
+        const opt = (name) => (f[name] || '').trim();
         const lines = [
           'BEGIN:VCARD',
           'VERSION:3.0',
@@ -276,10 +279,18 @@ var QrTypes = (() => {
           `FN:${escapeVCard(fullName)}`,
         ];
         if (f.company.trim()) lines.push(`ORG:${escapeVCard(f.company.trim())}`);
+        if (opt('title')) lines.push(`TITLE:${escapeVCard(opt('title'))}`);
         if (phone) lines.push(`TEL;TYPE=CELL:${normalisePhone(phone)}`);
         if (email) lines.push(`EMAIL:${escapeVCard(email)}`);
+        // URL is a URI value, not text, so it isn't escaped (it can't contain spaces).
+        if (website) lines.push(`URL:${website}`);
+        // ADR: post office box; extended address; street; city; region; postal code; country.
+        const address = ['street', 'city', 'region', 'postal', 'country'].map(opt);
+        if (address.some(Boolean)) lines.push(`ADR;TYPE=WORK:;;${address.map(escapeVCard).join(';')}`);
+        if (opt('note')) lines.push(`NOTE:${escapeVCard(opt('note'))}`);
         lines.push('END:VCARD');
-        return ok(lines.join('\r\n'), truncate(fullName, 80));
+        // Long lines are folded at 75 bytes, as RFC 2425 recommends; short ones are unchanged.
+        return ok(lines.map(foldLine).join('\r\n'), truncate(fullName, 80));
       },
     },
 
