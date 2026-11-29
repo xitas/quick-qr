@@ -2,7 +2,7 @@
 'use strict';
 
 const { test, expect } = require('@playwright/test');
-const { openApp } = require('./helpers.js');
+const { openApp, saveDownload } = require('./helpers.js');
 
 const NOT_FOUND = 'No QR code found. Try a sharper, closer photo with the whole code in view.';
 
@@ -153,10 +153,9 @@ test.describe('every type', () => {
     await expect(fieldValue(page, 'Phone')).toHaveText('+15551234567');
     await expect(fieldValue(page, 'Email')).toHaveText('jane@example.com');
     await expect(fieldValue(page, 'Company')).toHaveText('Acme, Inc');
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download .vcf' }).click()]);
-    expect(dl.suggestedFilename()).toBe('Jane-Doe.vcf');
     const file = test.info().outputPath('jane.vcf');
-    await dl.saveAs(file);
+    const dl = await saveDownload(page, 'role=button[name="Download .vcf"]', file);
+    expect(dl.suggestedFilename()).toBe('Jane-Doe.vcf');
     expect(require('node:fs').readFileSync(file, 'utf8')).toBe(vcard);
   });
 

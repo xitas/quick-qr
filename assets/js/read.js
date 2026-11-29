@@ -82,7 +82,7 @@ var Reader = (() => {
     document.body.append(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   /* ------------------------------------------------------------

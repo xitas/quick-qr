@@ -3,7 +3,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
-const { SAMPLES, openApp, fillSample, decodeCanvas, decodePngFile, decodeSvgFile, readHistory, ROOT } = require('./helpers.js');
+const { SAMPLES, openApp, fillSample, decodeCanvas, decodePngFile, decodeSvgFile, readHistory, saveDownload, ROOT } = require('./helpers.js');
 
 const TYPES = Object.keys(SAMPLES);
 
@@ -61,18 +61,16 @@ for (const mode of ['file', 'http']) {
       await fillSample(page, 'wifi');
       const payload = SAMPLES.wifi.payload;
 
-      const [png] = await Promise.all([page.waitForEvent('download'), page.locator('#downloadPng').click()]);
+      const pngPath = testInfo.outputPath('code.png');
+      const png = await saveDownload(page, '#downloadPng', pngPath);
       await expect(page.locator('#actionStatus')).toHaveText('PNG downloaded');
       expect(png.suggestedFilename()).toMatch(/^qr-wifi-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.png$/);
-      const pngPath = testInfo.outputPath('code.png');
-      await png.saveAs(pngPath);
       expect(await decodePngFile(pngPath)).toEqual({ jsqr: payload, zxing: payload });
 
-      const [svg] = await Promise.all([page.waitForEvent('download'), page.locator('#downloadSvg').click()]);
+      const svgPath = testInfo.outputPath('code.svg');
+      const svg = await saveDownload(page, '#downloadSvg', svgPath);
       await expect(page.locator('#actionStatus')).toHaveText('SVG downloaded');
       expect(svg.suggestedFilename()).toMatch(/^qr-wifi-.*\.svg$/);
-      const svgPath = testInfo.outputPath('code.svg');
-      await svg.saveAs(svgPath);
       expect(fs.readFileSync(svgPath, 'utf8')).toMatch(/^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg /);
       expect(await decodeSvgFile(svgPath)).toEqual({ jsqr: payload, zxing: payload });
     });

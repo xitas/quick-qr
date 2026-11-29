@@ -3,7 +3,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
-const { expect } = require('@playwright/test');
+const { test, expect } = require('@playwright/test');
 const { ROOT, QrTypes } = require('../helpers/app.js');
 const { pngToPixels, svgToPixels, decodeBoth } = require('../helpers/pixels.js');
 
@@ -70,4 +70,37 @@ const decodeSvgFile = (file, size = 512) => decodeBoth(svgToPixels(fs.readFileSy
 
 const readHistory = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('quickqr-history') || '[]'));
 
-module.exports = { FILE_URL, SAMPLES, openApp, fillSample, decodeCanvas, decodePngFile, decodeSvgFile, readHistory, ROOT };
+// Click a download button and save the file.
+// Under heavy load, Playwright's Firefox sometimes reports a download as failed
+// with NS_ERROR_FILE_NOT_FOUND. A stress test (300 downloads per variant)
+// showed it happens just as often for data: URLs as for blob: URLs, with or
+// without a delay, so it is in the test browser's download handling, not in the
+// page. On exactly that error the click is retried once, and the retry is
+// recorded as an annotation; any other failure, or a second one, fails the test
+// with the details attached.
+async function saveDownload(page, button, file, { retry = true } = {}) {
+  const t0 = Date.now();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator(button).click()]);
+  const failure = await download.failure();
+  const info = {
+    button,
+    browser: page.context().browser().browserType().name(),
+    pageUrl: page.url().replace(/^file:.*\//, 'file:///…/'),
+    downloadUrl: download.url().slice(0, 60),
+    suggestedFilename: download.suggestedFilename(),
+    failure,
+    msUntilFinished: Date.now() - t0,
+  };
+  if (failure) {
+    await test.info().attach('download-failure.json', { body: JSON.stringify(info, null, 2), contentType: 'application/json' });
+    if (retry && failure === 'NS_ERROR_FILE_NOT_FOUND' && info.browser === 'firefox') {
+      test.info().annotations.push({ type: 'download-retry', description: `Firefox ${failure} on ${button}; retried once` });
+      return saveDownload(page, button, file, { retry: false });
+    }
+    throw new Error(`The browser reported the download as failed (${failure}). Details: ${JSON.stringify(info)}`);
+  }
+  await download.saveAs(file);
+  return download;
+}
+
+module.exports = { FILE_URL, SAMPLES, openApp, fillSample, decodeCanvas, decodePngFile, decodeSvgFile, readHistory, saveDownload, ROOT };

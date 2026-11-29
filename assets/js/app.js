@@ -411,9 +411,7 @@
     document.body.append(a);
     a.click();
     a.remove();
-    // Firefox can start reading the file a moment after the click, so keep the
-    // URL alive for a while instead of revoking it straight away.
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   const canvasBlob = () => new Promise((resolve, reject) => {
