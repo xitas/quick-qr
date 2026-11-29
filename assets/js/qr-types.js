@@ -109,6 +109,75 @@ var QrTypes = (() => {
   // geo: and the ?q= label need ( ) encoded too, which encodeURIComponent leaves alone.
   const encodeGeoLabel = (s) => encodeURIComponent(s).replace(/[()!'*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 
+  /* ------------------------------------------------------------
+   * Calendar events (iCalendar, RFC 5545)
+   * ------------------------------------------------------------ */
+
+  // TEXT values: escape \ ; , and write line breaks as \n.
+  const escapeICal = (s) => String(s)
+    .replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,')
+    .replace(/\r\n|\r|\n/g, '\\n');
+
+  const utf8Bytes = (ch) => {
+    const c = ch.codePointAt(0);
+    return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+  };
+
+  // Fold a content line at 75 bytes (RFC 5545 3.1, and RFC 2425 for vCard):
+  // continuation lines start
+  // with one space. Splits only between characters, never inside a UTF-8 one.
+  function foldLine(line) {
+    const out = [];
+    let cur = '';
+    let bytes = 0;
+    let limit = 75;
+    for (const ch of line) {
+      const n = utf8Bytes(ch);
+      if (bytes + n > limit) {
+        out.push(cur);
+        cur = ' ';
+        bytes = 1;
+        limit = 75;
+      }
+      cur += ch;
+      bytes += n;
+    }
+    out.push(cur);
+    return out.join('\r\n');
+  }
+
+  const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+  const TIME_RE = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+
+  // "2026-11-29" → [2026, 11, 29], or null if it isn't a real date.
+  function parseDate(s) {
+    const m = DATE_RE.exec(String(s || '').trim());
+    if (!m) return null;
+    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const t = new Date(Date.UTC(y, mo - 1, d));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? [y, mo, d] : null;
+  }
+
+  function parseTime(s) {
+    const m = TIME_RE.exec(String(s || '').trim());
+    if (!m) return null;
+    const [h, mi, se = 0] = [Number(m[1]), Number(m[2]), Number(m[3] || 0)];
+    return h < 24 && mi < 60 && se < 60 ? [h, mi, se] : null;
+  }
+
+  // Local date and time (the user's time zone) → a Date.
+  const localDate = ([y, mo, d], [h, mi, se]) => new Date(y, mo - 1, d, h, mi, se);
+
+  // A Date → "20261129T083000Z" (UTC).
+  const icalUtc = (t) => `${pad(t.getUTCFullYear(), 4)}${pad(t.getUTCMonth() + 1)}${pad(t.getUTCDate())}T${pad(t.getUTCHours())}${pad(t.getUTCMinutes())}${pad(t.getUTCSeconds())}Z`;
+
+  // [2026, 11, 29] → "20261129"; with days added, using UTC so time zones can't shift it.
+  function icalDate([y, mo, d], addDays = 0) {
+    const t = new Date(Date.UTC(y, mo - 1, d + addDays));
+    return `${pad(t.getUTCFullYear(), 4)}${pad(t.getUTCMonth() + 1)}${pad(t.getUTCDate())}`;
+  }
+
   // Result constructors used by every type builder.
   const ok = (payload, summary, hint = '') => ({ status: 'ok', payload, summary, hint });
   const empty = (field, message) => ({ status: 'empty', field, message });
@@ -253,6 +322,56 @@ var QrTypes = (() => {
         return ok(payload, truncate(name || `${lat}, ${lng}`, 80));
       },
     },
+
+    event: {
+      label: 'Event',
+      build(f) {
+        const title = f.title.trim();
+        if (!title) return empty('title', 'Enter a title for the event.');
+        const allDay = !!f.allDay;
+        const startDate = parseDate(f.startDate);
+        if (!String(f.startDate || '').trim()) return empty('startDate', 'Enter the date the event starts.');
+        if (!startDate) return invalid('startDate', 'That start date isn’t a real date.');
+        const endDate = parseDate(f.endDate);
+        if (!String(f.endDate || '').trim()) return empty('endDate', 'Enter the date the event ends.');
+        if (!endDate) return invalid('endDate', 'That end date isn’t a real date.');
+
+        let dtstart;
+        let dtend;
+        if (allDay) {
+          // All-day: dates only, and the end is the day after the last day (exclusive).
+          if (icalDate(endDate) < icalDate(startDate)) {
+            return invalid('endDate', 'The event must end after it starts. The last day can’t be before the first day.');
+          }
+          dtstart = `DTSTART;VALUE=DATE:${icalDate(startDate)}`;
+          dtend = `DTEND;VALUE=DATE:${icalDate(endDate, 1)}`;
+        } else {
+          if (!String(f.startTime || '').trim()) return empty('startTime', 'Enter the time the event starts, or choose All day.');
+          const startTime = parseTime(f.startTime);
+          if (!startTime) return invalid('startTime', 'That start time isn’t valid.');
+          if (!String(f.endTime || '').trim()) return empty('endTime', 'Enter the time the event ends, or choose All day.');
+          const endTime = parseTime(f.endTime);
+          if (!endTime) return invalid('endTime', 'That end time isn’t valid.');
+          // Times are entered in the user's time zone and written in UTC.
+          const start = localDate(startDate, startTime);
+          const end = localDate(endDate, endTime);
+          if (!(end > start)) {
+            const field = icalDate(endDate) === icalDate(startDate) ? 'endTime' : 'endDate';
+            return invalid(field, 'The event must end after it starts.');
+          }
+          dtstart = `DTSTART:${icalUtc(start)}`;
+          dtend = `DTEND:${icalUtc(end)}`;
+        }
+
+        const lines = ['BEGIN:VEVENT', `SUMMARY:${escapeICal(title)}`, dtstart, dtend];
+        const location = f.location.trim();
+        const description = f.description.trim();
+        if (location) lines.push(`LOCATION:${escapeICal(location)}`);
+        if (description) lines.push(`DESCRIPTION:${escapeICal(description)}`);
+        lines.push('END:VEVENT');
+        return ok(lines.map(foldLine).join('\r\n'), truncate(title, 80));
+      },
+    },
   };
 
   return {
@@ -264,6 +383,10 @@ var QrTypes = (() => {
     wifiPayload,
     normaliseNumber,
     splitCoordinatePair,
+    escapeICal,
+    foldLine,
+    icalDate,
+    icalUtc,
     graphemes,
     phoneError,
     normalisePhone,

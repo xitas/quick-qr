@@ -157,6 +157,7 @@
         <button type="button" role="tab" id="tab-vcard" data-type="vcard" aria-selected="false" aria-controls="panel-vcard" tabindex="-1">Contact</button>
         <button type="button" role="tab" id="tab-sms" data-type="sms" aria-selected="false" aria-controls="panel-sms" tabindex="-1">SMS</button>
         <button type="button" role="tab" id="tab-geo" data-type="geo" aria-selected="false" aria-controls="panel-geo" tabindex="-1">Location</button>
+        <button type="button" role="tab" id="tab-event" data-type="event" aria-selected="false" aria-controls="panel-event" tabindex="-1">Event</button>
       </div>
 
       <form id="qrForm" novalidate autocomplete="off">
@@ -276,6 +277,46 @@
           <div class="field">
             <label for="geo-name">Name <span class="optional">(optional)</span></label>
             <input id="geo-name" name="name" type="text" placeholder="Big Ben">
+          </div>
+        </div>
+
+        <div class="panel" role="tabpanel" id="panel-event" data-type="event" aria-labelledby="tab-event" hidden>
+          <div class="field">
+            <label for="event-title">Title</label>
+            <input id="event-title" name="title" type="text" placeholder="Team lunch">
+          </div>
+          <label class="check">
+            <input id="event-allday" name="allDay" type="checkbox">
+            <span>All day</span>
+          </label>
+          <div class="field-row">
+            <div class="field">
+              <label for="event-start-date">Start date</label>
+              <input id="event-start-date" name="startDate" type="date">
+            </div>
+            <div class="field event-time">
+              <label for="event-start-time">Start time</label>
+              <input id="event-start-time" name="startTime" type="time">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="event-end-date">End date</label>
+              <input id="event-end-date" name="endDate" type="date">
+            </div>
+            <div class="field event-time">
+              <label for="event-end-time">End time</label>
+              <input id="event-end-time" name="endTime" type="time">
+            </div>
+          </div>
+          <p id="eventZone" class="field-help"></p>
+          <div class="field">
+            <label for="event-location">Location <span class="optional">(optional)</span></label>
+            <input id="event-location" name="location" type="text">
+          </div>
+          <div class="field">
+            <label for="event-description">Description <span class="optional">(optional)</span></label>
+            <textarea id="event-description" name="description" rows="3"></textarea>
           </div>
         </div>
 

@@ -113,6 +113,7 @@
       else if (el.tagName !== 'SELECT') el.value = '';
     });
     syncWifiSecurity();
+    syncEvent();
   }
 
   function showFormMessage(res) {
@@ -134,6 +135,22 @@
       field.setAttribute('aria-invalid', 'true');
       field.setAttribute('aria-describedby', 'formMessage');
     }
+  }
+
+  // All-day events have no times. The time zone line names the user's zone and
+  // its offset on the start date (it can change with daylight saving).
+  function syncEvent() {
+    const allDay = $('#event-allday').checked;
+    $$('.event-time').forEach((el) => { el.hidden = allDay; });
+    $$('.event-time input').forEach((el) => { el.disabled = allDay; });
+    const zone = (Intl.DateTimeFormat().resolvedOptions().timeZone) || 'your time zone';
+    const date = $('#event-start-date').value;
+    const at = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T12:00`) : new Date();
+    const mins = -at.getTimezoneOffset();
+    const offset = `UTC${mins >= 0 ? '+' : '−'}${String(Math.floor(Math.abs(mins) / 60)).padStart(2, '0')}:${String(Math.abs(mins) % 60).padStart(2, '0')}`;
+    $('#eventZone').textContent = allDay
+      ? 'All-day events have no times, so they show on the same dates in every time zone.'
+      : `Times are in your time zone, ${zone} (${offset}). The code stores them in UTC, so calendars show them at the right time anywhere.`;
   }
 
   // Password field is irrelevant for open networks.
@@ -334,6 +351,7 @@
       return;
     }
     if (e.target === els.wifiSecurity) syncWifiSecurity();
+    if (e.target.closest('#panel-event')) syncEvent();
     // A pasted "latitude, longitude" pair fills both Location boxes.
     if ((e.target.id === 'geo-lat' || e.target.id === 'geo-lng') && e.type === 'input') {
       const pair = QrTypes.splitCoordinatePair(e.target.value);
@@ -607,6 +625,7 @@
 
   readCustomization();
   syncWifiSecurity();
+  syncEvent();
   renderHistory();
   render();
 })();

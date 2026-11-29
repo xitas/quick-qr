@@ -73,3 +73,45 @@ test.describe('Location', () => {
     expect(external).toEqual([]);
   });
 });
+
+test.describe('Event', () => {
+  // A fixed time zone, so the UTC conversion can be checked: Karachi is UTC+5.
+  test.use({ timezoneId: 'Asia/Karachi' });
+
+  async function fillEvent(page, over = {}) {
+    const v = {
+      '#event-title': 'Team lunch; café ☕', '#event-start-date': '2026-12-03', '#event-start-time': '12:30',
+      '#event-end-date': '2026-12-03', '#event-end-time': '13:45', '#event-location': 'Main St, 2nd floor', ...over,
+    };
+    await page.locator('#tab-event').click();
+    for (const [sel, value] of Object.entries(v)) await page.locator(sel).fill(value);
+  }
+
+  test('local times are written in UTC, and the code scans', async ({ page }) => {
+    await openApp(page);
+    await fillEvent(page);
+    const payload = 'BEGIN:VEVENT\r\nSUMMARY:Team lunch\\; café ☕\r\nDTSTART:20261203T073000Z\r\nDTEND:20261203T084500Z\r\nLOCATION:Main St\\, 2nd floor\r\nEND:VEVENT';
+    expect(await settledCode(page)).toEqual({ jsqr: payload, zxing: payload });
+    await expect(page.locator('#eventZone')).toHaveText(
+      'Times are in your time zone, Asia/Karachi (UTC+05:00). The code stores them in UTC, so calendars show them at the right time anywhere.');
+  });
+
+  test('All day hides the times and uses dates, with the end date exclusive', async ({ page }) => {
+    await openApp(page);
+    await fillEvent(page, { '#event-end-date': '2026-12-04' });
+    await page.getByRole('checkbox', { name: 'All day' }).check();
+    await expect(page.locator('#event-start-time')).toBeHidden();
+    await expect(page.locator('#event-end-time')).toBeHidden();
+    await expect(page.locator('#eventZone')).toHaveText('All-day events have no times, so they show on the same dates in every time zone.');
+    const { zxing } = await settledCode(page);
+    expect(zxing).toContain('\r\nDTSTART;VALUE=DATE:20261203\r\nDTEND;VALUE=DATE:20261205\r\n');
+  });
+
+  test('an end before the start is reported on the end time', async ({ page }) => {
+    await openApp(page);
+    await fillEvent(page, { '#event-end-time': '11:00' });
+    await expect(page.locator('#formMessage')).toHaveText('The event must end after it starts.');
+    await expect(page.locator('#event-end-time')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('#downloadPng')).toBeDisabled();
+  });
+});

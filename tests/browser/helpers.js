@@ -19,11 +19,14 @@ const SAMPLES = {
   vcard: { fill: { '#vcard-first': 'Zoë', '#vcard-last': 'O;Brien', '#vcard-company': 'Acme, Inc' } },
   sms: { fill: { '#sms-phone': '+1 555 000 3333', '#sms-message': 'Table for 2: 7pm? 😀' } },
   geo: { fill: { '#geo-lat': '51,5007', '#geo-lng': '-0,1246', '#geo-name': 'Big Ben (London)' } },
+  event: { fill: { '#event-title': 'Team lunch; café ☕', '#event-start-date': '2026-12-03', '#event-start-time': '12:30', '#event-end-date': '2026-12-03', '#event-end-time': '13:45', '#event-location': 'Main St, 2nd floor' } },
 };
 const FIELD_NAMES = {
   '#text-content': 'content', '#wifi-ssid': 'ssid', '#wifi-password': 'password', '#phone-number': 'phone',
   '#email-address': 'email', '#email-subject': 'subject', '#vcard-first': 'first', '#vcard-last': 'last', '#vcard-company': 'company',
   '#sms-phone': 'phone', '#sms-message': 'message', '#geo-lat': 'lat', '#geo-lng': 'lng', '#geo-name': 'name',
+  '#event-title': 'title', '#event-start-date': 'startDate', '#event-start-time': 'startTime', '#event-end-date': 'endDate',
+  '#event-end-time': 'endTime', '#event-location': 'location',
 };
 const DEFAULTS = {
   text: { content: '' },
@@ -33,6 +36,7 @@ const DEFAULTS = {
   vcard: { first: '', last: '', phone: '', email: '', company: '' },
   sms: { phone: '', message: '' },
   geo: { lat: '', lng: '', name: '' },
+  event: { title: '', startDate: '', startTime: '', endDate: '', endTime: '', allDay: false, location: '', description: '' },
 };
 for (const [type, s] of Object.entries(SAMPLES)) {
   const fields = { ...DEFAULTS[type] };

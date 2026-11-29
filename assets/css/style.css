@@ -226,7 +226,8 @@ label, legend { font-weight: 550; font-size: .9rem; }
 .label-row { display: flex; justify-content: space-between; align-items: baseline; }
 .field-help { margin: 0; font-size: .85rem; color: var(--muted); min-height: 1.3em; }
 
-input[type="text"], input[type="tel"], input[type="email"], input[type="password"], select, textarea {
+input[type="text"], input[type="tel"], input[type="email"], input[type="password"], input[type="url"],
+input[type="date"], input[type="time"], select, textarea {
   width: 100%;
   padding: 10px 12px;
   background: var(--surface);
