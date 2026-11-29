@@ -51,3 +51,16 @@ jobs:
           path: test-results/
           retention-days: 14
           if-no-files-found: ignore
+
+  slow:
+    name: Slow tests (full scan sweep, long fuzz runs, decode benchmark)
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      options: --user root
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npm run test:slow

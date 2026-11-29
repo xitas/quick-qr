@@ -5,48 +5,9 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const url = require('node:url');
 const { QrTypes, QrParse } = require('../helpers/app.js');
+const { DEFAULTS, build, canonical, assertRoundTrip, fuzzRoundTrips, parseGarbage, FUZZ_TYPES } = require('../helpers/roundtrip.js');
 const recorded = require('../fixtures/recorded-payloads.json');
 
-const DEFAULTS = {
-  text: { content: '' },
-  wifi: { ssid: '', security: 'WPA', password: '', hidden: false },
-  phone: { phone: '' },
-  email: { email: '', subject: '', body: '' },
-  vcard: { first: '', last: '', phone: '', email: '', company: '' },
-  sms: { phone: '', message: '' },
-  geo: { lat: '', lng: '', name: '' },
-};
-const build = (type, fields) => QrTypes.TYPES[type].build({ ...DEFAULTS[type], ...fields });
-
-// The fields a code really contains once built (trimmed, normalized), which
-// is what parsing can give back.
-function canonical(type, f) {
-  f = { ...DEFAULTS[type], ...f };
-  switch (type) {
-    case 'text': return { content: f.content.trim() };
-    case 'wifi': return { ssid: f.ssid, security: f.security, password: f.security === 'nopass' ? '' : f.password, hidden: !!f.hidden };
-    case 'phone': return { phone: QrTypes.normalisePhone(f.phone.trim()) };
-    case 'email': return { email: f.email.trim(), subject: f.subject.trim(), body: f.body.trim() };
-    case 'vcard': return {
-      first: f.first.trim(), last: f.last.trim(),
-      phone: f.phone.trim() ? QrTypes.normalisePhone(f.phone.trim()) : '',
-      email: f.email.trim(), company: f.company.trim(),
-    };
-    case 'sms': return { phone: QrTypes.normalisePhone(f.phone.trim()), message: f.message.trim() };
-    case 'geo': return { lat: QrTypes.normaliseNumber(f.lat), lng: QrTypes.normaliseNumber(f.lng), name: f.name.trim() };
-    default: throw new Error(type);
-  }
-}
-
-function assertRoundTrip(type, fields, label) {
-  const built = build(type, fields);
-  assert.equal(built.status, 'ok', label);
-  const parsed = QrParse.parse(built.payload);
-  assert.equal(parsed.type, type, label);
-  assert.deepEqual({ ...parsed.fields }, canonical(type, fields), label);
-  // And building again from the parsed fields gives the same code.
-  assert.equal(build(parsed.type, parsed.fields).payload, built.payload, label);
-}
 
 describe('round trip: built, then parsed, gives the same type and fields', () => {
   for (const c of recorded.cases.filter((x) => x.status === 'ok' && !x.renderError)) {
@@ -54,56 +15,11 @@ describe('round trip: built, then parsed, gives the same type and fields', () =>
   }
 });
 
-describe('fuzz: random fields with special characters and emoji', () => {
-  let seed = 20261128;
-  const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-  const pick = (s) => s[Math.floor(rand() * s.length)];
-  const NASTY = ['\\', ';', ',', ':', '"', "'", '?', '&', '%', '#', '=', '+', '/', '@', '\n', ' ', 'é', 'ü', '😀', '👨‍👩‍👧', 'اردو', '中', '<', '>', '{', '}', 'x', 'Y', '7'];
-  const str = (min, max, pool = NASTY) => {
-    const n = min + Math.floor(rand() * (max - min + 1));
-    let out = '';
-    for (let i = 0; i < n; i++) out += pick(pool);
-    return out;
-  };
-  const LOCAL = 'abcxyz0123._-+!$&\'*=?^{}|~%#'.split('');
-  const genEmail = () => `${str(1, 8, LOCAL)}@${str(1, 6, 'abcdefg'.split(''))}.${pick(['com', 'org', 'co.uk', 'museum'])}`;
-  const genPhone = () => (rand() < 0.5 ? '+' : '') + str(3, 12, '0123456789 ()-.'.split('')).replace(/^\D+/, '1');
-
-  const generators = {
-    text: () => ({ content: str(1, 40) }),
-    wifi: () => {
-      const security = pick(['WPA', 'WEP', 'nopass']);
-      return { ssid: str(1, 20), security, password: security === 'WPA' ? str(8, 30) : str(1, 20), hidden: rand() < 0.5 };
-    },
-    phone: () => ({ phone: genPhone() }),
-    email: () => ({ email: genEmail(), subject: str(0, 30), body: str(0, 60) }),
-    vcard: () => ({
-      first: str(1, 12), last: str(0, 12), company: str(0, 16),
-      phone: rand() < 0.7 ? genPhone() : '',
-      email: rand() < 0.7 ? genEmail().replace(/[;,]/g, '') : '',
-    }),
-    sms: () => ({ phone: genPhone(), message: str(0, 40) }),
-    geo: () => {
-      // Random coordinates written with "." or "," and 0–6 decimals.
-      const coord = (max) => {
-        const v = (rand() * 2 - 1) * max;
-        const s = v.toFixed(Math.floor(rand() * 7));
-        return rand() < 0.3 ? s.replace('.', ',') : s;
-      };
-      return { lat: coord(90), lng: coord(180), name: rand() < 0.6 ? str(0, 20) : '' };
-    },
-  };
-
-  for (const type of Object.keys(generators)) {
-    test(`${type}: 300 random codes`, () => {
-      let checked = 0;
-      for (let i = 0; i < 300; i++) {
-        const fields = generators[type]();
-        if (build(type, fields).status !== 'ok') continue; // the builder rejects it, so nothing to read back
-        assertRoundTrip(type, fields, JSON.stringify(fields));
-        checked++;
-      }
-      assert.ok(checked > 150, `only ${checked} valid samples`);
+// A quick sample here; the long runs are in tests/slow (npm run test:slow).
+describe('fuzz: random fields with special characters and emoji (quick sample)', () => {
+  for (const type of FUZZ_TYPES()) {
+    test(`${type}: 60 random codes`, () => {
+      assert.ok(fuzzRoundTrips(type, 60) > 25);
     });
   }
 });
@@ -259,20 +175,8 @@ describe('damaged input falls back to plain text without throwing', () => {
     });
   }
 
-  test('random garbage after every prefix never throws', () => {
-    let seed = 7;
-    const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-    const chars = 'WIFI:;\\,"%=&?@#\r\n abcTSPH01é😀'.split('');
-    const prefixes = ['WIFI:', 'MECARD:', 'MATMSG:', 'mailto:', 'tel:', 'sms:', 'SMSTO:', 'geo:', 'BEGIN:VCARD\r\n', 'https://', 'javascript:', ''];
-    for (let i = 0; i < 3000; i++) {
-      let s = prefixes[i % prefixes.length];
-      const n = Math.floor(rand() * 40);
-      for (let j = 0; j < n; j++) s += chars[Math.floor(rand() * chars.length)];
-      const p = QrParse.parse(s);
-      assert.equal(p.raw, s);
-      // Whatever it found, its Create fields always build a valid code or keep the raw text.
-      if (p.type !== 'text') assert.equal(build(p.type, p.fields).status, 'ok', s);
-    }
+  test('random garbage after every prefix never throws (quick sample)', () => {
+    parseGarbage(400);
   });
 
   test('non-string input is treated as empty text', () => {

@@ -68,10 +68,10 @@ You need Node.js 22 or later.
 
 ```sh
 npm ci                     # install the test tools (the page itself never loads them)
-npm test                   # unit and scan tests
+npm test                   # unit and scan tests (quick, about 20 s)
+npm run test:slow          # the full scan size sweep, long fuzz runs and the decode benchmark
 npx playwright install     # first time only: download Chromium and Firefox
 npm run test:browser       # browser tests in Chromium and Firefox, including camera tests with a fake camera
-npm run bench              # optional: how long reading a 1024 px code takes
 ```
 
 The scan tests build real QR codes, draw them the same way the app does, and read them back with two independent readers ([jsQR](https://github.com/cozmo/jsQR) and [ZXing](https://github.com/Sec-ant/zxing-wasm)). Known bugs are recorded as *todo* tests in Node and as *expected failures* in Playwright. They're listed in the output, but they don't fail the run.
