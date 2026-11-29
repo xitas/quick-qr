@@ -179,25 +179,28 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .form-col { display: grid; gap: 18px; min-width: 0; }
 
-/* ---------- Tabs ---------- */
+/* ---------- Tabs ----------
+   Eight types in a grid of four columns, so every type is visible at any width
+   (nothing hidden behind a scroll edge). It's still one tab list: Left/Right,
+   Home and End move through it in order. Each column is at least 4.6rem wide,
+   so with large text the grid drops to fewer columns instead of breaking words. */
 .tabs {
-  display: flex; gap: 4px;
+  display: grid; gap: 4px;
+  grid-template-columns: repeat(auto-fill, minmax(max(4.6rem, calc(25% - 3px)), 1fr));
   padding: 4px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
-.tabs::-webkit-scrollbar { display: none; }
 .tabs [role="tab"] {
-  flex: 1 0 auto;
-  padding: 8px 12px;
+  min-width: 0;
+  padding: 8px 6px;
   border: 0; border-radius: 9px;
   background: transparent;
   color: var(--muted);
-  font-weight: 550; font-size: .9rem;
-  cursor: pointer; white-space: nowrap;
+  font-weight: 550; font-size: .9rem; line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
   transition: background-color .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease);
 }
 .tabs [role="tab"]:hover { color: var(--text); }
@@ -209,7 +212,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tabs [role="tab"]:focus-visible { outline-offset: -2px; }
 @media (max-width: 440px) {
   .tabs { gap: 2px; }
-  .tabs [role="tab"] { padding: 7px 8px; font-size: .82rem; }
+  .tabs [role="tab"] { padding: 7px 4px; font-size: .82rem; }
 }
 
 /* ---------- Form fields ---------- */
@@ -383,20 +386,24 @@ input[type="range"]:focus-visible { outline-offset: 4px; border-radius: 6px; }
   border-radius: 10px;
   font-size: .8rem; font-weight: 400; line-height: 1.45;
   box-shadow: var(--shadow);
-  opacity: 0; visibility: hidden;
-  transform: translate(-50%, 4px);
-  transition: opacity .15s var(--ease), transform .15s var(--ease), visibility .15s;
+  transform: translateX(-50%);
   z-index: 5;
+  /* Not shown, it takes no space, so it can never make the page scroll sideways. */
+  display: none;
 }
 .tip-list { display: block; margin-top: 6px; font-weight: 600; }
 .tip-wrap:hover .tooltip,
 .help:focus-visible + .tooltip {
-  opacity: 1; visibility: visible; transform: translate(-50%, 0);
+  display: block;
+  animation: tip-in .15s var(--ease);
 }
-.tip-wrap.dismissed .tooltip { opacity: 0; visibility: hidden; }
+.tip-wrap.dismissed .tooltip { display: none; }
+@keyframes tip-in { from { opacity: 0; } to { opacity: 1; } }
+/* On narrow screens it spans the error correction section, so it stays on screen. */
 @media (max-width: 480px) {
-  .tooltip { left: 0; transform: translate(-30%, 4px); }
-  .tip-wrap:hover .tooltip, .help:focus-visible + .tooltip { transform: translate(-30%, 0); }
+  .ecl { position: relative; }
+  .tip-wrap { position: static; }
+  .tooltip { left: 0; right: 0; width: auto; transform: none; }
 }
 
 /* ---------- Preview ---------- */
