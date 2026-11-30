@@ -131,6 +131,21 @@ test.describe('printing', () => {
     await expect(page.locator('html')).not.toHaveClass(/printing-card/);
   });
 
+  test('in the dark theme the card prints with a light color scheme', async ({ page }) => {
+    await openCard(page);
+    await page.keyboard.press('Escape');
+    await page.getByRole('radio', { name: 'Dark theme' }).check();
+    await page.getByRole('button', { name: 'Print WiFi card' }).click();
+    await page.getByRole('checkbox', { name: 'Several per page, with cut lines' }).check();
+    await page.getByRole('button', { name: 'Print', exact: true }).click();
+    await page.emulateMedia({ media: 'print' });
+    // The dark theme's color-scheme: dark made Chromium paint the 6 mm @page margin dark.
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('light');
+    await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await page.emulateMedia({ media: 'screen' });
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe('dark');
+  });
+
   test('printing the page normally (not a card) still prints the page', async ({ page }) => {
     await openApp(page);
     await page.emulateMedia({ media: 'print' });

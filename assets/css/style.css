@@ -697,6 +697,9 @@ a.btn { display: inline-block; color: inherit; text-decoration: none; text-align
 @media print {
   /* Only while a card prints: the rest of the page is hidden. Printing the
      page normally (Ctrl+P) is unaffected. */
+  /* The card is black on white. The dark theme sets color-scheme: dark, and then
+     Chromium paints the @page margin dark, so print the card with a light one. */
+  html.printing-card { color-scheme: light !important; }
   html.printing-card, html.printing-card body { background: var(--print-paper) !important; margin: 0; }
   html.printing-card body > *:not(#printArea) { display: none !important; }
   html.printing-card #printArea { display: block; }
