@@ -346,13 +346,17 @@ var Reader = (() => {
     if (view.link) showLink(view.link);
     else els.link.hidden = true;
 
-    els.warnings.replaceChildren(...view.warnings.map((w) => {
+    const message = (text, kind) => {
       const p = document.createElement('p');
       p.className = 'message';
-      p.dataset.kind = 'warn';
-      p.textContent = w;
+      p.dataset.kind = kind;
+      p.textContent = text;
       return p;
-    }));
+    };
+    els.warnings.replaceChildren(
+      ...view.warnings.map((w) => message(w, 'warn')),
+      ...(view.notes || []).map((n) => message(n, 'info')),
+    );
     els.fields.replaceChildren(...view.rows.flatMap(fieldRow));
     els.fields.hidden = view.rows.length === 0;
 
@@ -366,6 +370,13 @@ var Reader = (() => {
       a.rel = 'noopener noreferrer';
       a.textContent = 'Open link';
       actions.push(a);
+    }
+    if (view.ics) {
+      actions.push(button('Download .ics', () => {
+        const uid = (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`) + '@quick-qr';
+        download(QrParse.icsFile(parsed, { uid, now: new Date() }), view.icsName, 'text/calendar;charset=utf-8');
+        announce('Event downloaded');
+      }));
     }
     if (view.vcf) {
       actions.push(button('Download .vcf', () => {

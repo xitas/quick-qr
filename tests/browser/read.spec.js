@@ -163,7 +163,7 @@ test.describe('every type', () => {
     ['email', 'mailto:hi@example.com?subject=Hello%20%F0%9F%98%80&body=See%20you', 'Email', [['To', 'hi@example.com'], ['Subject', 'Hello 😀'], ['Message', 'See you']]],
     ['phone', 'tel:+15551234567', 'Phone number', [['Number', '+15551234567']]],
     ['SMS', 'SMSTO:+15551234567:Running late', 'Text message', [['Number', '+15551234567'], ['Message', 'Running late']]],
-    ['location', 'geo:51.5007,-0.1246?q=Big+Ben', 'Location', [['Latitude', '51.5007'], ['Longitude', '-0.1246'], ['Label', 'Big Ben']]],
+    ['location', 'geo:51.5007,-0.1246?q=Big+Ben', 'Location', [['Latitude', '51.5007'], ['Longitude', '-0.1246'], ['Name', 'Big Ben']]],
     ['plain text (Urdu and emoji)', 'اردو ایک خوبصورت زبان ہے 😀', 'Text', []],
   ];
   for (const [name, payload, title, fields] of simple) {

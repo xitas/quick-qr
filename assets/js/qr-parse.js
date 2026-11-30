@@ -166,9 +166,23 @@ var QrParse = (() => {
   const contact = (c) => ({
     kind: 'vcard',
     type: 'vcard',
-    fields: { first: c.first || '', last: c.last || '', phone: c.phone || '', email: c.email || '', company: c.company || '' },
+    fields: {
+      first: c.first || '', last: c.last || '', phone: c.phone || '', email: c.email || '', company: c.company || '',
+      title: c.title || '', url: c.url || '',
+      street: (c.adr && c.adr[2]) || '', city: (c.adr && c.adr[3]) || '', region: (c.adr && c.adr[4]) || '',
+      postal: (c.adr && c.adr[5]) || '', country: (c.adr && c.adr[6]) || '',
+      note: c.note || '',
+    },
     details: c,
   });
+
+  // ADR parts: post office box, extended address, street, city, region,
+  // postal code, country. The first two are folded into the street for the form.
+  function setAddress(c, parts) {
+    const [pobox = '', ext = '', street = '', ...rest] = parts;
+    c.adr = ['', '', [pobox, ext, street].filter(Boolean).join(', '), ...rest];
+    c.address = parts.filter(Boolean).join(', ');
+  }
 
   // vCard 2.1, 3.0 and 4.0.
   function parseVCard(text) {
@@ -202,11 +216,12 @@ var QrParse = (() => {
         case 'FN': c.fullName = unescapeVCard(value); break;
         case 'ORG': c.company = unescapeVCard(splitUnescaped(value, ';')[0]); break;
         case 'TITLE': c.title = unescapeVCard(value); break;
+        case 'ROLE': if (!c.title) c.title = unescapeVCard(value); break;
         case 'TEL': c.phones.push({ number: value.replace(/^tel:/i, ''), type: typeParam }); break;
         case 'EMAIL': c.emails.push(unescapeVCard(value)); break;
-        case 'URL': c.url = unescapeVCard(value); break;
-        case 'ADR': c.address = splitUnescaped(value, ';').map(unescapeVCard).filter(Boolean).join(', '); break;
-        case 'NOTE': c.note = unescapeVCard(value); break;
+        case 'URL': if (!c.url) c.url = unescapeVCard(value); break;
+        case 'ADR': if (!c.adr) setAddress(c, splitUnescaped(value, ';').map(unescapeVCard)); break;
+        case 'NOTE': if (!c.note) c.note = unescapeVCard(value); break;
         default: break;
       }
     }
@@ -234,13 +249,124 @@ var QrParse = (() => {
       else if (key === 'EMAIL') c.emails.push(unescapeBackslash(raw));
       else if (key === 'ORG') c.company = unescapeBackslash(raw);
       else if (key === 'URL') c.url = unescapeBackslash(raw);
-      else if (key === 'ADR') c.address = unescapeBackslash(raw);
+      // MECARD addresses use commas between the same seven parts as vCard.
+      else if (key === 'ADR') setAddress(c, splitUnescaped(raw, ',').map(unescapeBackslash));
+      else if (key === 'TITLE') c.title = unescapeBackslash(raw);
       else if (key === 'NOTE') c.note = unescapeBackslash(raw);
     }
     if (!c.first && !c.last) return null;
     c.phone = c.phones[0] ? c.phones[0].number : '';
     c.email = c.emails[0] || '';
     return contact(c);
+  }
+
+  /* ------------------------------------------------------------
+   * Calendar events (iCalendar VEVENT, alone or inside a VCALENDAR)
+   * ------------------------------------------------------------ */
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const localDateStr = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const localTimeStr = (d) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+
+  // The UTC instant of a wall-clock time in an IANA time zone, using the
+  // browser's own time zone data. null if the zone isn't known.
+  function zonedToUtc([y, mo, d, h, mi, se], zone) {
+    let fmt;
+    try {
+      fmt = new Intl.DateTimeFormat('en-US', {
+        timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+        hour: 'numeric', minute: 'numeric', second: 'numeric',
+      });
+    } catch { return null; }
+    const wall = Date.UTC(y, mo - 1, d, h, mi, se);
+    let guess = wall;
+    for (let i = 0; i < 3; i++) {
+      const parts = Object.fromEntries(fmt.formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+      const shown = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour % 24, +parts.minute, +parts.second);
+      guess += wall - shown;
+    }
+    return new Date(guess);
+  }
+
+  // A DTSTART/DTEND value → { allDay, date: [y,mo,d] } or { allDay: false, at: Date }.
+  function readICalTime(params, value) {
+    const isDate = params.includes('VALUE=DATE') || /^\d{8}$/.test(value);
+    if (isDate) {
+      const m = /^(\d{4})(\d{2})(\d{2})$/.exec(value);
+      return m ? { allDay: true, date: [+m[1], +m[2], +m[3]] } : null;
+    }
+    const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/.exec(value);
+    if (!m) return null;
+    const parts = [+m[1], +m[2], +m[3], +m[4], +m[5], +m[6]];
+    if (m[7]) return { allDay: false, at: new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], parts[3], parts[4], parts[5])) };
+    const tz = (params.find((x) => x.startsWith('TZID=')) || '').slice(5).replace(/^"|"$/g, '');
+    const zoned = tz ? zonedToUtc(parts, tz) : null;
+    // Floating time (or an unknown zone): the same wall-clock time wherever you are.
+    return { allDay: false, at: zoned || new Date(parts[0], parts[1] - 1, parts[2], parts[3], parts[4], parts[5]) };
+  }
+
+  // DURATION like P1DT2H30M (only for events without DTEND).
+  function readDuration(value) {
+    const m = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(value);
+    if (!m || m[1] === '-') return null;
+    const [, , w = 0, d = 0, h = 0, mi = 0, se = 0] = m;
+    return ((+w * 7 + +d) * 86400 + +h * 3600 + +mi * 60 + +se) * 1000;
+  }
+
+  function addDays([y, mo, d], n) {
+    const t = new Date(Date.UTC(y, mo - 1, d + n));
+    return [t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()];
+  }
+  const dateStr = ([y, mo, d]) => `${String(y).padStart(4, '0')}-${pad2(mo)}-${pad2(d)}`;
+  const unescapeICal = (s) => s.replace(/\\([nN\\,;])/g, (m, ch) => (ch === 'n' || ch === 'N' ? '\n' : ch));
+
+  function parseEvent(text) {
+    const lines = text.replace(/\r\n[ \t]|\n[ \t]|\r[ \t]/g, '').split(/\r\n|\n|\r/);
+    const begin = lines.findIndex((l) => /^BEGIN:VEVENT$/i.test(l.trim()));
+    if (begin < 0) return null;
+    const props = {};
+    for (const line of lines.slice(begin + 1)) {
+      if (/^END:VEVENT$/i.test(line.trim())) break;
+      const colon = line.indexOf(':');
+      if (colon < 1) continue;
+      const left = line.slice(0, colon).split(';');
+      const name = left[0].toUpperCase();
+      // Parameter names are case-insensitive; TZID keeps its value's case.
+      const params = left.slice(1).map((x) => {
+        const [k, ...v] = x.split('=');
+        const key = k.toUpperCase();
+        const val = v.join('=');
+        return v.length ? `${key}=${key === 'VALUE' ? val.toUpperCase() : val}` : key;
+      });
+      if (!(name in props)) props[name] = { params, value: line.slice(colon + 1).trim() };
+    }
+    const title = props.SUMMARY ? unescapeICal(props.SUMMARY.value) : '';
+    const start = props.DTSTART && readICalTime(props.DTSTART.params, props.DTSTART.value);
+    if (!start) return null;
+    let end = props.DTEND ? readICalTime(props.DTEND.params, props.DTEND.value) : null;
+    if (props.DTEND && !end) return null;
+    if (!end && props.DURATION) {
+      const ms = readDuration(props.DURATION.value);
+      if (ms !== null) end = start.allDay ? { allDay: true, date: addDays(start.date, Math.max(1, Math.round(ms / 86400000))) } : { allDay: false, at: new Date(start.at.getTime() + ms) };
+    }
+    if (!end && start.allDay) end = { allDay: true, date: addDays(start.date, 1) };
+    const location = props.LOCATION ? unescapeICal(props.LOCATION.value) : '';
+    const description = props.DESCRIPTION ? unescapeICal(props.DESCRIPTION.value) : '';
+    let fields;
+    let details;
+    if (start.allDay) {
+      // The end date in iCalendar is exclusive; the form shows the last day.
+      const last = end && end.allDay ? addDays(end.date, -1) : start.date;
+      fields = { title, allDay: true, startDate: dateStr(start.date), startTime: '', endDate: dateStr(last), endTime: '', location, description };
+      details = { title, allDay: true, startDate: dateStr(start.date), endDate: dateStr(last), location, description };
+    } else {
+      // Times are shown and edited in the user's time zone.
+      fields = {
+        title, allDay: false, startDate: localDateStr(start.at), startTime: localTimeStr(start.at),
+        endDate: end ? localDateStr(end.at) : '', endTime: end ? localTimeStr(end.at) : '', location, description,
+      };
+      details = { title, allDay: false, start: start.at.toISOString(), end: end ? end.at.toISOString() : null, location, description };
+    }
+    return { kind: 'event', type: 'event', fields, details };
   }
 
   // mailto:a@b.c?subject=..&body=..  (RFC 6068; "+" is a literal plus)
@@ -391,6 +517,7 @@ var QrParse = (() => {
     if (scheme === 'SMSTO' || scheme === 'SMS') return parseSms(scheme, rest);
     if (scheme === 'GEO') return parseGeo(rest);
     if (/^BEGIN:VCARD/i.test(t)) return parseVCard(t);
+    if (/^BEGIN:(VEVENT|VCALENDAR)/i.test(t)) return parseEvent(t);
     return parseUrl(t);
   }
 
@@ -423,7 +550,7 @@ var QrParse = (() => {
    * the page puts every value on screen as plain text.
    * ------------------------------------------------------------ */
   const TITLES = {
-    url: 'Link', wifi: 'WiFi network', vcard: 'Contact', email: 'Email',
+    url: 'Link', wifi: 'WiFi network', vcard: 'Contact', email: 'Email', event: 'Calendar event',
     phone: 'Phone number', sms: 'Text message', geo: 'Location', text: 'Text',
   };
 
@@ -453,6 +580,9 @@ var QrParse = (() => {
     let link = null;
     let vcf = null;
     let vcfName = null;
+    let ics = false;
+    let icsName = null;
+    const notes = [];
     const add = (label, value, extra) => {
       if (value === undefined || value === null || String(value) === '') return;
       rows.push({ label, value: String(value), secret: false, ...extra });
@@ -509,16 +639,52 @@ var QrParse = (() => {
         add('Number', d.phone);
         add('Message', d.body);
         break;
+      case 'event': {
+        add('Title', d.title);
+        if (d.allDay) {
+          // Dates only: shown the same in every time zone.
+          const day = (str) => new Date(`${str}T00:00:00Z`).toLocaleDateString(undefined, { timeZone: 'UTC', dateStyle: 'full' });
+          add('Starts', day(d.startDate));
+          if (d.endDate && d.endDate !== d.startDate) add('Ends', day(d.endDate));
+          add('All day', 'Yes');
+        } else {
+          const when = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' });
+          add('Starts', when(d.start));
+          if (d.end) add('Ends', when(d.end));
+          notes.push('Times are shown in your time zone.');
+        }
+        add('Location', d.location);
+        add('Description', d.description);
+        ics = true;
+        icsName = `${fileSlug(d.title || 'event')}.ics`;
+        break;
+      }
       case 'geo':
         add('Latitude', d.lat);
         add('Longitude', d.lon);
         if (d.alt !== null && d.alt !== undefined) add('Altitude', `${d.alt} m`);
-        add('Label', d.label);
+        add('Name', d.label);
+        notes.push('This location isn’t looked up online: the code only holds these coordinates.');
         break;
       default:
         break;
     }
-    return { title: TITLES[p && p.kind] || 'Text', rows, warnings, link, vcf, vcfName };
+    return { title: TITLES[p && p.kind] || 'Text', rows, warnings, notes, link, vcf, vcfName, ics, icsName };
+  }
+
+  // A .ics file for an event code: wrapped in a VCALENDAR, with the UID and
+  // DTSTAMP that calendars need to import it. A code that already is a
+  // VCALENDAR is saved as it is.
+  function icsFile(p, { uid, now }) {
+    const raw = p.raw.trim();
+    if (/^BEGIN:VCALENDAR/i.test(raw)) return raw.replace(/\r?\n/g, '\r\n') + '\r\n';
+    const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const lines = raw.split(/\r\n|\n|\r/);
+    const event = [lines[0]];
+    if (!lines.some((l) => /^UID[:;]/i.test(l))) event.push(`UID:${uid}`);
+    if (!lines.some((l) => /^DTSTAMP[:;]/i.test(l))) event.push(`DTSTAMP:${stamp}`);
+    event.push(...lines.slice(1));
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Quick QR//EN', 'CALSCALE:GREGORIAN', ...event, 'END:VCALENDAR', ''].join('\r\n');
   }
 
   function emptyFields(type) {
@@ -527,13 +693,17 @@ var QrParse = (() => {
       wifi: { ssid: '', security: 'WPA', password: '', hidden: false },
       phone: { phone: '' },
       email: { email: '', subject: '', body: '' },
-      vcard: { first: '', last: '', phone: '', email: '', company: '' },
+      vcard: {
+        first: '', last: '', phone: '', email: '', company: '', title: '', url: '',
+        street: '', city: '', region: '', postal: '', country: '', note: '',
+      },
       sms: { phone: '', message: '' },
       geo: { lat: '', lng: '', name: '' },
+      event: { title: '', startDate: '', startTime: '', endDate: '', endTime: '', allDay: false, location: '', description: '' },
     }[type];
   }
 
-  return { parse, describe, decodeHostname, punycodeDecode, splitUnescaped, unescapeVCard };
+  return { parse, describe, icsFile, decodeHostname, punycodeDecode, splitUnescaped, unescapeVCard };
 })();
 
 // Lets Node tests require() this file; ignored in the browser.

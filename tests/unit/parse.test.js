@@ -24,6 +24,9 @@ describe('fuzz: random fields with special characters and emoji (quick sample)',
   }
 });
 
+// The original five contact fields (cards may also fill title, address and so on).
+const core = (f) => ({ first: f.first, last: f.last, phone: f.phone, email: f.email, company: f.company });
+
 describe('codes made by other apps', () => {
   const parse = (t) => QrParse.parse(t);
 
@@ -51,7 +54,7 @@ describe('codes made by other apps', () => {
       'EMAIL;INTERNET:joerg@example.de', 'ORG:Beispiel GmbH;Vertrieb', 'END:VCARD',
     ].join('\n'));
     assert.equal(p.kind, 'vcard');
-    assert.deepEqual({ ...p.fields }, { first: 'Jörg', last: 'Müller', phone: '+49 30 1234567', email: 'joerg@example.de', company: 'Beispiel GmbH' });
+    assert.deepEqual(core(p.fields), { first: 'Jörg', last: 'Müller', phone: '+49 30 1234567', email: 'joerg@example.de', company: 'Beispiel GmbH' });
   });
 
   test('vCard 4.0 with tel: URIs, groups, folded lines and escapes', () => {
@@ -62,7 +65,7 @@ describe('codes made by other apps', () => {
       'NOTE:This note is folded\r\n  across two lines\\, with a comma',
       'ORG:Example\\, Inc.', 'END:VCARD',
     ].join('\r\n'));
-    assert.deepEqual({ ...p.fields }, { first: 'Jane', last: 'Public', phone: '+1-555-123-4567', email: 'jane@example.com', company: 'Example, Inc.' });
+    assert.deepEqual(core(p.fields), { first: 'Jane', last: 'Public', phone: '+1-555-123-4567', email: 'jane@example.com', company: 'Example, Inc.' });
     assert.equal(p.details.note, 'This note is folded across two lines, with a comma');
     assert.equal(p.details.middle, 'Q.');
   });
@@ -75,7 +78,7 @@ describe('codes made by other apps', () => {
 
   test('MECARD contacts', () => {
     const p = parse('MECARD:N:Doe,John;TEL:+15551234567;EMAIL:john@example.com;ORG:Acme\\; Ltd;;');
-    assert.deepEqual({ ...p.fields }, { first: 'John', last: 'Doe', phone: '+15551234567', email: 'john@example.com', company: 'Acme; Ltd' });
+    assert.deepEqual(core(p.fields), { first: 'John', last: 'Doe', phone: '+15551234567', email: 'john@example.com', company: 'Acme; Ltd' });
   });
 
   test('MATMSG and mailto: with several recipients, cc and upper case', () => {
@@ -240,7 +243,7 @@ describe('describe(): what Read mode shows', () => {
     assert.deepEqual(rows('tel:+15551234567').map((r) => r.slice(0, 2)), [['Number', '+15551234567']]);
     assert.deepEqual(rows('SMSTO:+15551234567:See you').map((r) => r.slice(0, 2)), [['Number', '+15551234567'], ['Message', 'See you']]);
     assert.deepEqual(rows('geo:51.5,-0.12,30?q=Big+Ben').map((r) => r.slice(0, 2)), [
-      ['Latitude', '51.5'], ['Longitude', '-0.12'], ['Altitude', '30 m'], ['Label', 'Big Ben'],
+      ['Latitude', '51.5'], ['Longitude', '-0.12'], ['Altitude', '30 m'], ['Name', 'Big Ben'],
     ]);
   });
 
