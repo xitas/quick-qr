@@ -6,9 +6,10 @@ A simple QR code generator that runs entirely in your browser. Nothing you type 
 
 ## Features
 
-- **QR types:** text or URL, WiFi, phone number, email and contact card (vCard)
 - **Live preview** that updates as you type
 - **Customization:** foreground and background colors, size from 128 to 1024 px, and error correction level (L, M, Q or H)
+- **QR types:** text or URL, WiFi, phone, email, contact card (with job title, website, address and note), SMS, location and calendar event
+- **Printable WiFi card:** business card, A6 or a full page, one per page or several with cut lines. It always prints black on white, can show the password in an easy-to-read font, and is never saved
 - **Capacity meter:** shows how full the code is, its version and its number of modules
 - **Export:** download as PNG or SVG, or copy the image to the clipboard
 - **Scan check:** every code is read back after it's drawn, with ✓ when it scans or ⚠ and the likely reason when it doesn't
@@ -51,6 +52,8 @@ assets/
     storage.js             Safe browser storage and the history list
     theme.js               System, light and dark theme switching
     camera.js              Starts and stops the camera for Read mode
+    card.js                WiFi card sizes, layout and print checks
+    print.js               The Print WiFi card dialog and printing
     read.js                The Create / Read switch and Read mode
     app.js                 Page UI: form, tabs, preview, actions, history
   vendor/qrcode-generator/ The QR code library and its license

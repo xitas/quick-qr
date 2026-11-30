@@ -64,20 +64,26 @@ for (const mode of ['file', 'http']) {
       const payload = SAMPLES.wifi.payload;
 
       const pngPath = testInfo.outputPath('code.png');
-      const png = await saveDownload(page, '#downloadPng', pngPath);
-      await expect(page.locator('#actionStatus')).toHaveText('PNG downloaded');
+      // The note shows for 3 seconds, so watch for it while the file is saved.
+      const [png] = await Promise.all([
+        saveDownload(page, '#downloadPng', pngPath),
+        expect(page.locator('#actionStatus')).toHaveText('PNG downloaded'),
+      ]);
       expect(png.suggestedFilename()).toMatch(/^qr-wifi-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.png$/);
       expect(await decodePngFile(pngPath)).toEqual({ jsqr: payload, zxing: payload });
 
       const svgPath = testInfo.outputPath('code.svg');
-      const svg = await saveDownload(page, '#downloadSvg', svgPath);
-      await expect(page.locator('#actionStatus')).toHaveText('SVG downloaded');
+      const [svg] = await Promise.all([
+        saveDownload(page, '#downloadSvg', svgPath),
+        expect(page.locator('#actionStatus')).toHaveText('SVG downloaded'),
+      ]);
       expect(svg.suggestedFilename()).toMatch(/^qr-wifi-.*\.svg$/);
       expect(fs.readFileSync(svgPath, 'utf8')).toMatch(/^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg /);
       expect(await decodeSvgFile(svgPath)).toEqual({ jsqr: payload, zxing: payload });
     });
 
     test('history saves, survives a reload, loads and clears', async ({ page }) => {
+      test.slow(); // two saves, a reload, a load, a decode and a clear
       await openApp(page, mode);
       await fillSample(page, 'phone');
       await expect.poll(() => readHistory(page), { timeout: 5000 }).toHaveLength(1);

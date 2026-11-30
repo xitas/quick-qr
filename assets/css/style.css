@@ -32,6 +32,12 @@
   --camera-bg: #1f1f1f;         /* behind the camera picture while it starts */
   --camera-guide: rgba(245, 245, 245, .9);
   --camera-shade: rgba(0, 0, 0, .35);
+  --backdrop: rgba(0, 0, 0, .45);
+  /* The printed WiFi card: always black on white, whatever the theme. */
+  --print-ink: #000000;
+  --print-paper: #ffffff;
+  --print-soft: #3d3d3d;
+  --cut-line: #8c8c8c;
   --tab-shadow: 0 1px 3px rgba(0, 0, 0, .12);
   --canvas-shadow: 0 2px 10px rgba(0, 0, 0, .08);
   --shadow: 0 1px 2px rgba(0, 0, 0, .04), 0 8px 24px rgba(0, 0, 0, .06);
@@ -62,6 +68,11 @@
   --camera-bg: #141414;
   --camera-guide: rgba(245, 245, 245, .9);
   --camera-shade: rgba(0, 0, 0, .45);
+  --backdrop: rgba(0, 0, 0, .6);
+  --print-ink: #000000;
+  --print-paper: #ffffff;
+  --print-soft: #3d3d3d;
+  --cut-line: #8c8c8c;
   --tab-shadow: 0 1px 3px rgba(0, 0, 0, .45);
   --canvas-shadow: 0 2px 10px rgba(0, 0, 0, .35);
   --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .35);
@@ -627,6 +638,70 @@ a.btn { display: inline-block; color: inherit; text-decoration: none; text-align
 }
 .camera-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .camera-controls .btn[aria-pressed="true"] { background: var(--solid); border-color: var(--solid); color: var(--solid-text); }
+
+/* ---------- Print WiFi card ---------- */
+.card-dialog {
+  width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  padding: 0;
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.card-dialog::backdrop { background: var(--backdrop); }
+.card-dialog-form { display: grid; gap: 14px; padding: 20px; }
+.card-dialog h2 { font-size: 1.1rem; }
+.card-options { display: grid; gap: 12px; }
+.card-preview-wrap { display: grid; justify-items: center; min-width: 0; overflow: hidden; }
+.card-preview { position: relative; overflow: hidden; box-shadow: var(--canvas-shadow); }
+.card-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.card-check:empty { display: none; }
+
+/* The card itself, in millimetres so it prints at its real size. */
+.wifi-card {
+  display: flex; gap: 3.5mm; align-items: center;
+  padding: 4mm;
+  color: var(--print-ink); background: var(--print-paper);
+  font: 2.5mm/1.25 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  overflow: hidden;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.wifi-card-qr { flex: none; }
+.wifi-card-qr img { display: block; width: 100%; height: 100%; }
+.wifi-card-text { min-width: 0; display: grid; gap: 1.2mm; }
+.wifi-card p { margin: 0; }
+.wifi-card-kicker { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: .8em; color: var(--print-soft); }
+.wifi-card-ssid { font-weight: 700; font-size: 1.35em; overflow-wrap: anywhere; }
+.wifi-card-details { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .6mm 2.5mm; }
+.wifi-card-details dt { color: var(--print-soft); }
+.wifi-card-details dd { margin: 0; overflow-wrap: anywhere; }
+/* A monospace font with a slashed zero, so 0/O and l/1/I look different;
+   the key line below spells out any of them that the password contains. */
+.wifi-card-password {
+  font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", Menlo, "Liberation Mono", ui-monospace, monospace;
+  font-variant-numeric: slashed-zero; font-feature-settings: "zero" 1;
+  font-weight: 700; font-size: 1.15em; letter-spacing: .03em;
+}
+.wifi-card-key { font-size: .82em; color: var(--print-soft); }
+.wifi-card-hint { font-size: .85em; color: var(--print-soft); }
+
+.wifi-card.size-a6 { flex-direction: column; justify-content: center; gap: 6mm; padding: 9mm; font-size: 4.2mm; text-align: center; }
+.wifi-card.size-a6 .wifi-card-details { justify-content: center; text-align: left; }
+.wifi-card.size-page { flex-direction: column; justify-content: center; gap: 12mm; padding: 20mm; font-size: 7mm; text-align: center; }
+.wifi-card.size-page .wifi-card-details { justify-content: center; text-align: left; }
+.wifi-card.cut { outline: 0.3mm dashed var(--cut-line); outline-offset: -0.15mm; }
+
+.print-sheet.tiled { display: grid; }
+#printArea { display: none; }
+
+@media print {
+  /* Only while a card prints: the rest of the page is hidden. Printing the
+     page normally (Ctrl+P) is unaffected. */
+  html.printing-card, html.printing-card body { background: var(--print-paper) !important; margin: 0; }
+  html.printing-card body > *:not(#printArea) { display: none !important; }
+  html.printing-card #printArea { display: block; }
+  html.printing-card .wifi-card { box-shadow: none; transform: none; }
+}
 
 /* ---------- Footer ---------- */
 .footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 20px 16px 32px; }

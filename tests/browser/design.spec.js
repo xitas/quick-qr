@@ -39,6 +39,13 @@ const STATES = {
     await readGenerated(page, 'WIFI:T:WPA;S:Home;P:secret12;H:true;;');
     await page.getByRole('button', { name: 'Show password' }).click();
   },
+  'print dialog': async (page) => {
+    await page.locator('#tab-wifi').click();
+    await page.locator('#wifi-ssid').fill('Guest WiFi');
+    await page.locator('#wifi-password').fill('Ol1I0-garden-8B');
+    await page.getByRole('button', { name: 'Print WiFi card' }).click();
+    await expect(page.locator('#cardCheck')).not.toBeEmpty();
+  },
   'read: camera on': async (page) => {
     await page.getByRole('radio', { name: 'Read' }).check();
     // A canvas stream stands in for the camera (the design projects have no fake camera).

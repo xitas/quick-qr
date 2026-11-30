@@ -46,9 +46,11 @@
       8. contrast.js        → Contrast     (color contrast checks, pure)
       9. storage.js         → Store        (safe localStorage, history; uses QrTypes)
      10. theme.js           → Theme        (theme switching; uses Store)
-     11. camera.js          → Camera       (starts and stops the camera for Read mode)
-     12. read.js            → Reader       (Create / Read switch and Read mode; uses QrParse, Scan, Store, Camera)
-     13. app.js             →              (page UI; uses all of the above)
+     11. card.js            → WifiCard     (WiFi card sizes, layout and print checks, pure)
+     12. print.js           → PrintCard    (Print WiFi card dialog and printing; uses WifiCard, Render, Scan)
+     13. camera.js          → Camera       (starts and stops the camera for Read mode)
+     14. read.js            → Reader       (Create / Read switch and Read mode; uses QrParse, Scan, Store, Camera)
+     15. app.js             →              (page UI; uses all of the above)
   -->
   <script src="assets/vendor/qrcode-generator/qrcode.js" defer></script>
   <script src="assets/js/jsqr-capture.js" defer></script>
@@ -60,6 +62,8 @@
   <script src="assets/js/contrast.js" defer></script>
   <script src="assets/js/storage.js" defer></script>
   <script src="assets/js/theme.js" defer></script>
+  <script src="assets/js/card.js" defer></script>
+  <script src="assets/js/print.js" defer></script>
   <script src="assets/js/camera.js" defer></script>
   <script src="assets/js/read.js" defer></script>
   <script src="assets/js/app.js" defer></script>
@@ -201,6 +205,9 @@
               <span>Remember WiFi passwords in history</span>
             </label>
             <p id="rememberWifiHelp" class="field-help">Off by default: history keeps the network name but not the password.</p>
+          </div>
+          <div>
+            <button id="printCard" type="button" class="btn" disabled>Print WiFi card</button>
           </div>
         </div>
 
@@ -458,5 +465,53 @@
   </main>
 
   <footer class="footer">Everything runs in your browser. Nothing you type is uploaded.</footer>
+
+  <!-- Print WiFi card: options and a preview. The card is never saved. -->
+  <dialog id="cardDialog" class="card-dialog" aria-labelledby="cardDialogTitle">
+    <form method="dialog" class="card-dialog-form">
+      <h2 id="cardDialogTitle">Print a WiFi card</h2>
+      <div class="card-options">
+        <div class="field">
+          <label for="cardSize">Card size</label>
+          <select id="cardSize">
+            <option value="business">Business card (85 × 55 mm)</option>
+            <option value="a6">A6 (105 × 148 mm)</option>
+            <option value="page">Full page</option>
+          </select>
+        </div>
+        <div id="cardPaperField" class="field" hidden>
+          <label for="cardPaper">Paper</label>
+          <select id="cardPaper">
+            <option value="a4">A4</option>
+            <option value="letter">Letter</option>
+          </select>
+        </div>
+        <div class="check-block">
+          <label class="check">
+            <input id="cardSeveral" type="checkbox" aria-describedby="cardSeveralNote">
+            <span>Several per page, with cut lines</span>
+          </label>
+          <p id="cardSeveralNote" class="field-help"></p>
+        </div>
+        <label class="check">
+          <input id="cardShowPassword" type="checkbox" checked>
+          <span>Show password on card</span>
+        </label>
+      </div>
+      <div id="cardPreviewWrap" class="card-preview-wrap">
+        <div id="cardPreview" class="card-preview"></div>
+      </div>
+      <p id="cardCheck" class="message card-check" role="status" aria-live="polite"></p>
+      <p class="field-help">The card is only printed and is never saved. Your browser’s Print dialog can also save it as a PDF.</p>
+      <div class="card-actions">
+        <button id="cardPrint" type="button" class="btn primary">Print</button>
+        <button type="submit" value="close" class="btn">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Filled only while a card prints, then emptied. -->
+  <div id="printArea" aria-hidden="true"></div>
+  <style id="printPage"></style>
 </body>
 </html>

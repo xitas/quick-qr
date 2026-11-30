@@ -67,6 +67,7 @@
     historyEmpty: $('#historyEmpty'),
     historyNote: $('#historyNote'),
     rememberWifi: $('#rememberWifi'),
+    printCard: $('#printCard'),
     clearHistory: $('#clearHistory'),
     themeSwitch: $('#themeSwitch'),
     wifiSecurity: $('#wifi-security'),
@@ -185,6 +186,7 @@
 
     showFormMessage(res);
     setActionsEnabled(!!qr);
+    els.printCard.disabled = !(qr && state.type === 'wifi');
     els.canvas.hidden = !qr;
     els.empty.hidden = !!qr;
 
@@ -614,6 +616,14 @@
 
   Theme.init(els.themeSwitch);
   Reader.init({ onCreateFrom: createFrom });
+  // The WiFi card uses the code as it is now (password included: the card is
+  // for guests and is never saved).
+  PrintCard.init({
+    button: els.printCard,
+    getWifi: () => (state.type === 'wifi' && state.current
+      ? { fields: state.current.fields, payload: state.current.payload, ecl: state.ecl }
+      : null),
+  });
 
   // Passwords saved by older versions (or while the option was on) are removed
   // unless the user has chosen to keep them. This only happens once, so the
