@@ -91,7 +91,15 @@ test('dragging the size slider doesn’t queue up checks either', async ({ page 
   await fillSample(page, 'text');
   await settled(page);
   const before = await runs(page);
-  for (let size = 128; size <= 1024; size += 32) await setSize(page, size);
+  // A real drag: one step every 16 ms (60 per second), all inside the page, so
+  // test round trips can't add pauses long enough to count as "settled".
+  await page.locator('#sizeRange').evaluate(async (el) => {
+    for (let size = 128; size <= 1024; size += 32) {
+      el.value = String(size);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 16));
+    }
+  });
   await settled(page);
   expect((await runs(page)) - before).toBeLessThanOrEqual(2);
 });
