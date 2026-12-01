@@ -289,3 +289,55 @@ describe('blocked storage', () => {
     assert.equal(localStorage.getItem(KEY), null);
   });
 });
+
+describe('style settings in history', () => {
+  const code = (style) => ({
+    type: 'phone', payload: 'tel:+15550002222', summary: '+1 555 000 2222', fields: { phone: '+1 555 000 2222' },
+    fg: '#000000', bg: '#ffffff', size: 512, ecl: 'M', style,
+  });
+
+  test('a default-style entry is saved exactly as before styles existed', () => {
+    const { Store } = loadStore();
+    const { thumbFor } = thumbRecorder();
+    for (const style of [undefined, {}]) {
+      const e = plain(Store.makeEntry(code(style), { thumbFor, id: 'x' }));
+      assert.equal(e.style, undefined);
+      assert.equal(e.key, require('../fixtures/old-version-history.json')[0].key);
+    }
+  });
+
+  test('other settings are saved with the entry, are part of its key, and reach the thumbnail', () => {
+    const { Store } = loadStore();
+    const seen = [];
+    const thumbFor = (payload, c) => { seen.push(c.style); return THUMB; };
+    const e = plain(Store.makeEntry(code({ quiet: 2 }), { thumbFor, id: 'x' }));
+    assert.deepEqual(e.style, { quiet: 2 });
+    assert.equal(e.key, JSON.stringify(['phone', 'tel:+15550002222', '#000000', '#ffffff', 512, 'M', { quiet: 2 }]));
+    assert.deepEqual(plain(seen), [{ quiet: 2 }]);
+    // The same code in another style is a separate entry, not a duplicate.
+    const plainEntry = plain(Store.makeEntry(code({}), { thumbFor, id: 'y' }));
+    assert.notEqual(plainEntry.key, e.key);
+  });
+
+  test('entries with a style that isn’t an object are skipped; older entries without one load', () => {
+    const good = entry();
+    const styled = entry({ style: { quiet: 1 } });
+    const { Store } = withSaved([good, styled, entry({ style: 'quiet' }), entry({ style: [1] }), entry({ style: null })]);
+    assert.deepEqual(plain(Store.loadHistory()).map((e) => e.id), [good.id, styled.id]);
+  });
+
+  test('removing WiFi passwords keeps the entry’s style', () => {
+    const ls = fakeLocalStorage();
+    ls.setItem(KEY, JSON.stringify([{
+      id: 'w', key: 'k', type: 'wifi', summary: 'Home',
+      fields: { ssid: 'Home', security: 'WPA', password: 'hunter2pass', hidden: false },
+      fg: '#000000', bg: '#ffffff', size: 512, ecl: 'M', thumb: THUMB, style: { quiet: 6 },
+    }]));
+    const { Store } = loadStore(ls);
+    const { thumbFor } = thumbRecorder();
+    assert.equal(Store.removeSavedWifiPasswords(thumbFor), 1);
+    const [e] = plain(Store.loadHistory());
+    assert.deepEqual(e.style, { quiet: 6 });
+    assert.equal(e.fields.password, undefined);
+  });
+});

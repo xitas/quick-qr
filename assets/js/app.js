@@ -81,11 +81,15 @@
     bg: '#ffffff',
     size: 512,
     ecl: 'M',
+    look: {},        // style settings besides the colors (see Render.normalizeStyle)
     current: null,   // last valid render: { qr, payload, summary, fields, box }
     draftId: null,   // history entry being refined by the current edit streak
   };
 
   let libReady = false;
+
+  // Everything about how the code looks, as one style object for Render.
+  const currentStyle = () => Render.normalizeStyle({ ...state.look, fg: state.fg, bg: state.bg });
 
   /* ------------------------------------------------------------
    * 3. Color contrast warning
@@ -205,15 +209,16 @@
       return;
     }
 
-    const box = Render.drawToCanvas(els.canvas, qr, state.size, state.fg, state.bg);
+    const style = currentStyle();
+    const box = Render.drawToCanvas(els.canvas, qr, state.size, style);
     els.canvas.classList.toggle('upscaled', state.size < 320);
     els.canvas.setAttribute('aria-label', `QR code for ${TYPES[state.type].label}: ${res.summary}`);
     const n = qr.getModuleCount();
     const perModule = box.even ? `${box.module} px per module` : 'modules under 1 px';
     els.sizeNote.textContent = `${state.size} × ${state.size} px · ${perModule}`;
     showCapacity(res.payload, n);
-    showDensity(box.module < Render.MIN_SCAN_MODULE, Render.sizeForModule(n));
-    state.current = { qr, payload: res.payload, summary: res.summary, fields, box };
+    showDensity(box.module < Render.MIN_SCAN_MODULE, Render.sizeForModule(n, Render.MIN_SCAN_MODULE, style.quiet));
+    state.current = { qr, payload: res.payload, summary: res.summary, fields, box, style };
     els.scanCheck.setAttribute('aria-busy', 'true');
     checkLater();
 
@@ -338,7 +343,11 @@
     updateContrastWarning();
   }
 
-  function writeCustomization({ fg, bg, size, ecl }) {
+  // `style` is a saved entry's style settings (untrusted); older entries have
+  // none, so they load with the default look.
+  function writeCustomization({ fg, bg, size, ecl, style }) {
+    const { fg: _fg, bg: _bg, ...look } = Render.normalizeStyle(style);
+    state.look = look;
     els.fg.value = fg;
     els.bg.value = bg;
     els.size.value = size;
@@ -459,7 +468,7 @@
 
   els.btnSvg.addEventListener('click', () => {
     if (!state.current) return;
-    const svg = Render.buildSvg(state.current.qr, state.size, state.fg, state.bg);
+    const svg = Render.buildSvg(state.current.qr, state.size, state.current.style);
     downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), fileName('svg'));
     announce('SVG downloaded');
     commitHistory();
@@ -488,10 +497,10 @@
    *    instead of filling history with every keystroke. Switching type,
    *    clearing the input, downloading or copying starts a new entry.
    * ------------------------------------------------------------ */
-  // Thumbnail for a history entry, in the entry's own colors.
-  function thumbFor(payload, { fg, bg, ecl }) {
+  // Thumbnail for a history entry, in the entry's own colors and style.
+  function thumbFor(payload, { fg, bg, ecl, style }) {
     const thumbCanvas = document.createElement('canvas');
-    Render.drawToCanvas(thumbCanvas, Render.createQr(payload, ecl), THUMB_SIZE, fg, bg);
+    Render.drawToCanvas(thumbCanvas, Render.createQr(payload, ecl), THUMB_SIZE, { ...style, fg, bg });
     return thumbCanvas.toDataURL('image/png');
   }
 
@@ -508,6 +517,7 @@
       bg: state.bg,
       size: state.size,
       ecl: state.ecl,
+      style: Render.styleDiff(cur.style),
     }, { rememberWifiPasswords: Store.rememberWifiPasswords(), thumbFor });
 
     const saved = Store.addToHistory(entry, state.draftId);

@@ -1,0 +1,100 @@
+[
+  {
+    "payload": "https://example.com",
+    "ecl": "M",
+    "size": 512,
+    "fg": "#000000",
+    "bg": "#ffffff",
+    "box": {
+      "module": 15,
+      "offset": 68,
+      "even": true
+    },
+    "svg": "162c537ae47b0420b346deebca392acaa30a817563b8497d84e825baae4f7dee",
+    "pixels": "69c5dd4bcd0d4c584d18f12aada81a0689cf7c6a1ece50499c454f9a607440e9"
+  },
+  {
+    "payload": "hello",
+    "ecl": "L",
+    "size": 128,
+    "fg": "#1a3d7c",
+    "bg": "#fdfdfd",
+    "box": {
+      "module": 4,
+      "offset": 22,
+      "even": true
+    },
+    "svg": "85d9805f68b6126df66ae099c6aa44bc1403cf0bd92d5a20819dd6ea25f8b086",
+    "pixels": "17b0c6957ba51e7842e90fafb7eef363a92ccc68ddf382ab1a4796af6e6e6324"
+  },
+  {
+    "payload": "WIFI:T:WPA;S:Home;P:secret12;;",
+    "ecl": "H",
+    "size": 333,
+    "fg": "#222222",
+    "bg": "#eeeeee",
+    "box": {
+      "module": 8,
+      "offset": 34,
+      "even": true
+    },
+    "svg": "c735f8624748dbc630dbe52f98e6535992f83ee7d50623fefd454ac3b9572cc0",
+    "pixels": "61d657d919b2ef435be388d4b203e9309643dff075366d858234aaf94f3eab70"
+  },
+  {
+    "payload": "Café 😀 ünïcode",
+    "ecl": "Q",
+    "size": 1024,
+    "fg": "#ffffff",
+    "bg": "#000000",
+    "box": {
+      "module": 31,
+      "offset": 124,
+      "even": true
+    },
+    "svg": "a3f667a71c85bbddca3fc5a72d34ece2ff6069412d734cc3c2d325437f8e23c6",
+    "pixels": "421b2ba9a0a75d26b900aa557e948d4eb630d8325384b3344b8b3ecf82f4d38c"
+  },
+  {
+    "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "ecl": "M",
+    "size": 160,
+    "fg": "#000000",
+    "bg": "#ffffff",
+    "box": {
+      "module": 1,
+      "offset": 29,
+      "even": true
+    },
+    "svg": "9a9781685f8eadd8f71fadd62b4de8d075bb0404f78735f54215200445cec7f6",
+    "pixels": "7282eb7de5524f7bacb02ed7d622da23c9a1c5b6c15defa651e5d76bc4727ca5"
+  },
+  {
+    "payload": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "ecl": "M",
+    "size": 128,
+    "fg": "#000000",
+    "bg": "#ffffff",
+    "box": {
+      "module": 0.7231638418079096,
+      "offset": 0,
+      "even": false
+    },
+    "svg": "bbc162f7b65b13948849c4a2b1724faf1d2253dda8d95436b5ec571f19c54273",
+    "pixels": "479ac696c1762ce0dc409dd4a0a45568215fd75c353b500008637fb5949f21e1"
+  },
+  {
+    "payload": "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Jane\r\nEND:VCARD",
+    "ecl": "Q",
+    "size": 640,
+    "fg": "#3d3d3d",
+    "bg": "#f2f0ea",
+    "box": {
+      "module": 15,
+      "offset": 72,
+      "even": true
+    },
+    "svg": "46cdaa1b443e94455c0827ea7b8de3d7ff282fd0f35a93f26810295e79ce1a31",
+    "pixels": "e2a3d52327b725cb2c86441989fda9fd7d4f43126dc1fa6ffbfbce7c7e2e5ac2"
+  }
+]

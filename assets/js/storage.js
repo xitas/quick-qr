@@ -42,7 +42,10 @@ var Store = (() => {
       isColor(e.fg) && isColor(e.bg) &&
       Number.isFinite(e.size) &&
       ['L', 'M', 'Q', 'H'].includes(e.ecl) &&
-      typeof e.thumb === 'string' && e.thumb.startsWith('data:image/png');
+      typeof e.thumb === 'string' && e.thumb.startsWith('data:image/png') &&
+      // Style settings that differ from the default (older entries have none).
+      // Their values are checked again by Render.normalizeStyle before drawing.
+      (e.style === undefined || isPlainObject(e.style));
   }
 
   function loadHistory() {
@@ -59,9 +62,13 @@ var Store = (() => {
   // Build a history entry. Unless rememberWifiPasswords is on, a WiFi password is
   // left out of the saved fields, the duplicate key and the thumbnail (which is
   // drawn from a payload without the password). `thumbFor(payload, code)` draws
-  // it in the code's own colors and error correction level.
+  // it in the code's own colors, style and error correction level.
+  // `code.style` holds only the style settings that differ from the default, so
+  // a default-style entry looks exactly like one saved before styles existed,
+  // and its duplicate key is the same.
   function makeEntry(code, { rememberWifiPasswords: remember = false, thumbFor, id = newId() }) {
     const { type, payload, summary, fg, bg, size, ecl } = code;
+    const style = isPlainObject(code.style) && Object.keys(code.style).length ? { ...code.style } : null;
     const fields = { ...code.fields };
     let keyPayload = payload;
     let passwordOmitted = false;
@@ -72,10 +79,11 @@ var Store = (() => {
     }
     const entry = {
       id,
-      key: JSON.stringify([type, keyPayload, fg, bg, size, ecl]),
+      key: JSON.stringify(style ? [type, keyPayload, fg, bg, size, ecl, style] : [type, keyPayload, fg, bg, size, ecl]),
       type, fields, fg, bg, size, ecl, summary,
       thumb: thumbFor(keyPayload, code),
     };
+    if (style) entry.style = style;
     if (passwordOmitted) entry.passwordOmitted = true;
     return entry;
   }

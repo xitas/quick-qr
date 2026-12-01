@@ -62,13 +62,54 @@ var Render = (() => {
     return `That’s too much data for one QR code. Shorten it by about ${over} character${over === 1 ? '' : 's'}.`;
   }
 
+  /* ------------------------------------------------------------
+   * Style: everything about how a code looks, in one object. The canvas and
+   * the SVG are both drawn from it, so the PNG and the SVG always match.
+   * Styles come from the page and from saved history (untrusted), so
+   * normalizeStyle() keeps only known values and fills in the defaults.
+   * ------------------------------------------------------------ */
+  const DEFAULT_STYLE = Object.freeze({
+    fg: '#000000',
+    bg: '#ffffff',
+    quiet: QUIET_ZONE,           // blank modules around the code
+  });
+  const MAX_QUIET = 8;
+
+  const isHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+
+  function normalizeStyle(input) {
+    const s = input && typeof input === 'object' ? input : {};
+    const quiet = Number(s.quiet);
+    return {
+      fg: isHex(s.fg) ? s.fg.toLowerCase() : DEFAULT_STYLE.fg,
+      bg: isHex(s.bg) ? s.bg.toLowerCase() : DEFAULT_STYLE.bg,
+      quiet: Number.isInteger(quiet) && quiet >= 0 && quiet <= MAX_QUIET ? quiet : DEFAULT_STYLE.quiet,
+    };
+  }
+
+  // The settings history saves: only those that differ from the default, and
+  // never the colors (entries keep fg and bg separately, as they always have).
+  function styleDiff(style) {
+    const n = normalizeStyle(style);
+    const diff = {};
+    for (const key of Object.keys(DEFAULT_STYLE)) {
+      if (key === 'fg' || key === 'bg') continue;
+      if (JSON.stringify(n[key]) !== JSON.stringify(DEFAULT_STYLE[key])) diff[key] = n[key];
+    }
+    return diff;
+  }
+
+  // drawToCanvas and buildSvg take a style object, or (older callers) a
+  // foreground and background color.
+  const styleFrom = (style, bg) => normalizeStyle(typeof style === 'string' ? { fg: style, bg } : style);
+
   // Where modules go on a square image of `size` pixels.
   // Every module is a whole number of pixels, so all modules are the same width.
   // The leftover pixels go into the quiet zone, split evenly between the sides.
   // If even 1 px modules don't fit, modules are scaled with rounded edges instead
   // (even: false); such a code is far too dense to scan and the app warns about it.
-  function layout(count, size) {
-    const module = Math.floor(size / (count + QUIET_ZONE * 2));
+  function layout(count, size, quiet = QUIET_ZONE) {
+    const module = Math.floor(size / (count + quiet * 2));
     if (module >= 1) {
       return { module, offset: Math.floor((size - count * module) / 2), even: true };
     }
@@ -81,57 +122,90 @@ var Render = (() => {
 
   // Smallest slider size that gives every module at least `min` pixels
   // with the full quiet zone, or null if no allowed size does.
-  function sizeForModule(count, min = MIN_SCAN_MODULE) {
-    const size = Math.max(MIN_SIZE, Math.ceil((min * (count + QUIET_ZONE * 2)) / SIZE_STEP) * SIZE_STEP);
+  function sizeForModule(count, min = MIN_SCAN_MODULE, quiet = QUIET_ZONE) {
+    const size = Math.max(MIN_SIZE, Math.ceil((min * (count + quiet * 2)) / SIZE_STEP) * SIZE_STEP);
     return size <= MAX_SIZE ? size : null;
+  }
+
+  /* ------------------------------------------------------------
+   * The drawing plan: what to draw, in module units, with the quiet zone
+   * included (the code starts at `quiet`). Both outputs follow it:
+   * drawToCanvas paints it and buildSvg writes it out.
+   *   background: a color, or null for none
+   *   layers: [{ fill, cells, d }], painted in order
+   *     fill:  { color }
+   *     cells: [x, y] of whole 1×1 squares (crisp on the canvas)
+   *     d:     extra SVG path data, in the same units
+   * ------------------------------------------------------------ */
+  function plan(qr, styleInput) {
+    const style = normalizeStyle(styleInput);
+    const count = qr.getModuleCount();
+    const q = style.quiet;
+    const cells = [];
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (qr.isDark(r, c)) cells.push([c + q, r + q]);
+      }
+    }
+    return {
+      style,
+      count,
+      quiet: q,
+      total: count + q * 2,
+      background: style.bg,
+      layers: [{ fill: { color: style.fg }, cells, d: '' }],
+    };
   }
 
   // Draw onto a canvas at the exact pixel size, using layout() above.
   // Returns the layout so callers can report the module size.
-  function drawToCanvas(canvas, qr, size, fg, bg) {
-    const count = qr.getModuleCount();
-    const box = layout(count, size);
+  function drawToCanvas(canvas, qr, size, styleOrFg, bg) {
+    const p = plan(qr, styleFrom(styleOrFg, bg));
+    const box = layout(p.count, size, p.quiet);
     canvas.width = size;
     canvas.height = size;
     const ctx = canvas.getContext('2d');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = fg;
+    if (p.background) {
+      ctx.fillStyle = p.background;
+      ctx.fillRect(0, 0, size, size);
+    }
     // Edges are rounded so that, in the uneven fallback, there are no hairline
     // gaps between modules. In the even case they are already whole pixels.
-    const edge = (i) => box.offset + Math.round(i * box.module);
-    for (let r = 0; r < count; r++) {
-      const y0 = edge(r);
-      const y1 = edge(r + 1);
-      for (let c = 0; c < count; c++) {
-        if (!qr.isDark(r, c)) continue;
-        const x0 = edge(c);
-        ctx.fillRect(x0, y0, edge(c + 1) - x0, y1 - y0);
+    // The plan counts from the quiet zone's corner; the layout from the code's.
+    const edge = (i) => box.offset + Math.round((i - p.quiet) * box.module);
+    for (const layer of p.layers) {
+      ctx.fillStyle = layer.fill.color;
+      for (const [x, y] of layer.cells) {
+        const x0 = edge(x);
+        const y0 = edge(y);
+        ctx.fillRect(x0, y0, edge(x + 1) - x0, edge(y + 1) - y0);
       }
     }
     return box;
   }
 
-  // Vector version: one <path> of 1×1 squares in module units, scaled by viewBox.
-  function buildSvg(qr, size, fg, bg) {
-    const count = qr.getModuleCount();
-    const total = count + QUIET_ZONE * 2;
-    let d = '';
-    for (let r = 0; r < count; r++) {
-      for (let c = 0; c < count; c++) {
-        if (qr.isDark(r, c)) d += `M${c + QUIET_ZONE} ${r + QUIET_ZONE}h1v1h-1z`;
-      }
+  // Vector version: a <path> per layer in module units, scaled by the viewBox.
+  function buildSvg(qr, size, styleOrFg, bg) {
+    const p = plan(qr, styleFrom(styleOrFg, bg));
+    const t = p.total;
+    let body = p.background ? `<rect width="${t}" height="${t}" fill="${p.background}"/>` : '';
+    for (const layer of p.layers) {
+      let d = '';
+      for (const [x, y] of layer.cells) d += `M${x} ${y}h1v1h-1z`;
+      d += layer.d;
+      if (d) body += `<path d="${d}" fill="${layer.fill.color}"/>`;
     }
-    return `<?xml version="1.0" encoding="UTF-8"?>\n` +
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges">` +
-      `<rect width="${total}" height="${total}" fill="${bg}"/>` +
-      `<path d="${d}" fill="${fg}"/></svg>\n`;
+    return `<?xml version="1.0" encoding="UTF-8"?>
+` +
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges">` +
+      `${body}</svg>
+`;
   }
 
   return {
-    QUIET_ZONE, MIN_SCAN_MODULE, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY,
+    QUIET_ZONE, MAX_QUIET, MIN_SCAN_MODULE, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY, DEFAULT_STYLE,
     setupLibrary, createQr, utf8Length, versionOf, capacity, tooMuchDataMessage,
-    layout, sizeForModule, drawToCanvas, buildSvg,
+    normalizeStyle, styleDiff, plan, layout, sizeForModule, drawToCanvas, buildSvg,
   };
 })();
 
