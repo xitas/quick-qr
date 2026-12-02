@@ -79,6 +79,8 @@ var Render = (() => {
     eyeFrame: 'square',          // the corner squares' outer ring: one of EYE_FRAMES
     eyeBall: 'square',           // and their center: one of EYE_BALLS
     eyeColor: null,              // a color for the corner squares, or null for the foreground
+    gradient: null,              // { type: 'linear', to, angle } or { type: 'radial', to }, from fg to `to`
+    transparent: false,          // no background: a PNG with transparency, an SVG with no background shape
   });
   const MAX_QUIET = 8;
 
@@ -95,8 +97,22 @@ var Render = (() => {
       eyeFrame: EYE_FRAMES.includes(s.eyeFrame) ? s.eyeFrame : DEFAULT_STYLE.eyeFrame,
       eyeBall: EYE_BALLS.includes(s.eyeBall) ? s.eyeBall : DEFAULT_STYLE.eyeBall,
       eyeColor: isHex(s.eyeColor) ? s.eyeColor.toLowerCase() : null,
+      gradient: normalizeGradient(s.gradient),
+      transparent: s.transparent === true,
     };
   }
+
+  // A gradient from the foreground color to `to`. Linear ones have an angle in
+  // degrees: 0 runs left to right, 90 top to bottom.
+  function normalizeGradient(g) {
+    if (!g || typeof g !== 'object' || !isHex(g.to)) return null;
+    const to = g.to.toLowerCase();
+    if (g.type === 'radial') return { type: 'radial', to };
+    if (g.type !== 'linear') return null;
+    const angle = Number(g.angle);
+    return { type: 'linear', to, angle: Number.isInteger(angle) ? ((angle % 360) + 360) % 360 : 0 };
+  }
+
 
   // The settings history saves: only those that differ from the default, and
   // never the colors (entries keep fg and bg separately, as they always have).
@@ -375,7 +391,9 @@ var Render = (() => {
         }
       }
     }
-    const layers = [{ fill: { color: style.fg }, cells, shapes }];
+    // A gradient spans the code itself (not its margin), the same in both outputs.
+    const fill = style.gradient ? { color: style.fg, gradient: gradientGeometry(style, q, count) } : { color: style.fg };
+    const layers = [{ fill, cells, shapes }];
     if (ownEyes) {
       // Square eyes stay whole-pixel squares; other shapes are outlines.
       const eyes = squareEyes ? { cells: eyeCells, shapes: [] } : {
@@ -393,9 +411,22 @@ var Render = (() => {
       count,
       quiet: q,
       total: count + q * 2,
-      background: style.bg,
+      background: style.transparent ? null : style.bg,
       layers,
     };
+  }
+
+  // Where a gradient starts and ends, in module units.
+  function gradientGeometry(style, q, count) {
+    const c = q + count / 2;
+    const g = { type: style.gradient.type, from: style.fg, to: style.gradient.to };
+    if (g.type === 'radial') return { ...g, cx: c, cy: c, r: (count / 2) * Math.SQRT2 };
+    // Long enough that the far corners get the end colors exactly.
+    const rad = (style.gradient.angle * Math.PI) / 180;
+    const dx = Math.cos(rad);
+    const dy = Math.sin(rad);
+    const half = (count / 2) * (Math.abs(dx) + Math.abs(dy));
+    return { ...g, x1: c - dx * half, y1: c - dy * half, x2: c + dx * half, y2: c + dy * half };
   }
 
   const isShaped = (p) => p.layers.some((layer) => layer.shapes.length);
@@ -436,7 +467,7 @@ var Render = (() => {
     const edge = (i) => box.offset + Math.round((i - p.quiet) * box.module);
     for (const layer of p.layers) {
       ctx.fillStyle = layer.fill.color;
-      if (!layer.shapes.length) {
+      if (!layer.shapes.length && !layer.fill.gradient) {
         for (const [x, y] of layer.cells) {
           const x0 = edge(x);
           const y0 = edge(y);
@@ -449,6 +480,16 @@ var Render = (() => {
       ctx.save();
       ctx.translate(box.offset - p.quiet * box.module, box.offset - p.quiet * box.module);
       ctx.scale(box.module, box.module);
+      const g = layer.fill.gradient;
+      if (g) {
+        // Gradient coordinates are in module units too, like the SVG's.
+        const paint = g.type === 'radial'
+          ? ctx.createRadialGradient(g.cx, g.cy, 0, g.cx, g.cy, g.r)
+          : ctx.createLinearGradient(g.x1, g.y1, g.x2, g.y2);
+        paint.addColorStop(0, g.from);
+        paint.addColorStop(1, g.to);
+        ctx.fillStyle = paint;
+      }
       ctx.fill(new Path2D(layerPath(layer)));
       ctx.restore();
     }
@@ -473,10 +514,25 @@ var Render = (() => {
     const [vx, vy, vw, vh] = view.map((v) => String(Math.round(v * 1e6) / 1e6 + 0));
     const at = vx === '0' && vy === '0' ? '' : `x="${vx}" y="${vy}" `;
     let body = p.background ? `<rect ${at}width="${vw}" height="${vh}" fill="${p.background}"/>` : '';
-    for (const layer of p.layers) {
+    let defs = '';
+    p.layers.forEach((layer, i) => {
       const d = layerPath(layer);
-      if (d) body += `<path d="${d}" fill="${layer.fill.color}"/>`;
-    }
+      if (!d) return;
+      const g = layer.fill.gradient;
+      if (!g) {
+        body += `<path d="${d}" fill="${layer.fill.color}"/>`;
+        return;
+      }
+      // A real vector gradient, in the same module units as the path.
+      const id = `qr-fill-${i}`;
+      const stops = `<stop offset="0" stop-color="${g.from}"/><stop offset="1" stop-color="${g.to}"/>`;
+      const at = (v) => String(Math.round(v * 1e4) / 1e4 + 0);
+      defs += g.type === 'radial'
+        ? `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${at(g.cx)}" cy="${at(g.cy)}" r="${at(g.r)}">${stops}</radialGradient>`
+        : `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${at(g.x1)}" y1="${at(g.y1)}" x2="${at(g.x2)}" y2="${at(g.y2)}">${stops}</linearGradient>`;
+      body += `<path d="${d}" fill="url(#${id})"/>`;
+    });
+    if (defs) body = `<defs>${defs}</defs>${body}`;
     // Crisp edges suit squares only; curves need smoothing.
     const crisp = shaped ? '' : ' shape-rendering="crispEdges"';
     return `<?xml version="1.0" encoding="UTF-8"?>\n` +

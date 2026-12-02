@@ -36,6 +36,8 @@
   /* The printed WiFi card: always black on white, whatever the theme. */
   --print-ink: #000000;
   --print-paper: #ffffff;
+  --checker-light: #f2f2f2;   /* behind a transparent code */
+  --checker-dark: #d4d4d4;
   --print-soft: #3d3d3d;
   --cut-line: #8c8c8c;
   --tab-shadow: 0 1px 3px rgba(0, 0, 0, .12);
@@ -71,6 +73,8 @@
   --backdrop: rgba(0, 0, 0, .6);
   --print-ink: #000000;
   --print-paper: #ffffff;
+  --checker-light: #d9d9d9;
+  --checker-dark: #b8b8b8;
   --print-soft: #3d3d3d;
   --cut-line: #8c8c8c;
   --tab-shadow: 0 1px 3px rgba(0, 0, 0, .45);
@@ -338,6 +342,13 @@ input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 6px; }
 input[type="color"]::-moz-color-swatch { border: 0; border-radius: 6px; }
 .color-input:focus-within { border-color: var(--focus); }
 .eye-color { display: grid; gap: 8px; }
+/* A transparent code is shown on a checkerboard, so it's clear nothing is behind it. */
+.preview-frame.transparent canvas,
+.history-item img {
+  background-color: var(--checker-light);
+  background-image: conic-gradient(var(--checker-dark) 25%, transparent 0 50%, var(--checker-dark) 0 75%, transparent 0);
+  background-size: 16px 16px;
+}
 .eye-color .color-input { width: fit-content; min-width: 50%; }
 /* Off: the corners use the foreground color, so the swatch is dimmed. */
 input[type="color"]:disabled { cursor: not-allowed; opacity: .45; }

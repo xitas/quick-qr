@@ -3,7 +3,7 @@
 
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
-const { openApp, fillSample, saveDownload, readHistory, decodeCanvas, decodeSvgFile, SAMPLES } = require('./helpers.js');
+const { openApp, fillSample, saveDownload, readHistory, decodeCanvas, decodeSvgFile, decodePngFile, SAMPLES } = require('./helpers.js');
 
 // The drawing code from before styles existed, word for word, so the default
 // style's downloads can be compared byte for byte in the same browser.
@@ -182,5 +182,88 @@ test.describe('corner eyes', () => {
     await page.getByRole('checkbox', { name: 'Separate color for the corners' }).uncheck();
     await expect(pick).toBeDisabled();
     expect(await page.evaluate(() => document.getElementById('qrCanvas').toDataURL())).toBe(before);
+  });
+});
+
+test.describe('colors and margin', () => {
+  const setValue = (page, sel, v) => page.locator(sel).evaluate((el, val) => { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+
+  test('a gradient: its controls, a real vector gradient in the SVG, and both downloads scan', async ({ page }, testInfo) => {
+    await openApp(page);
+    await fillSample(page, 'email');
+    const payload = SAMPLES.email.payload;
+    await expect(page.locator('#gradientFields')).toBeHidden();
+    await page.locator('label[for="fill-linear"]').click();
+    await expect(page.locator('#gradientFields')).toBeVisible();
+    await expect(page.locator('#angleField')).toBeVisible();
+    await setValue(page, '#gradientAngle', '90');
+    await expect(page.locator('#angleOutput')).toHaveText('90°');
+    await scanCheckSettled(page);
+    await expect(page.locator('#scanCheck')).toHaveText('Scans correctly');
+
+    const svgPath = testInfo.outputPath('gradient.svg');
+    await saveDownload(page, '#downloadSvg', svgPath);
+    const svg = fs.readFileSync(svgPath, 'utf8');
+    expect(svg).toMatch(/<linearGradient id="qr-fill-0" gradientUnits="userSpaceOnUse"[^>]*><stop offset="0" stop-color="#000000"\/><stop offset="1" stop-color="#666666"\/>/);
+    expect(await decodeSvgFile(svgPath)).toEqual({ jsqr: payload, zxing: payload });
+    const pngPath = testInfo.outputPath('gradient.png');
+    await saveDownload(page, '#downloadPng', pngPath);
+    expect(await decodePngFile(pngPath)).toEqual({ jsqr: payload, zxing: payload });
+
+    await page.locator('label[for="fill-radial"]').click();
+    await expect(page.locator('#angleField')).toBeHidden();
+    await setValue(page, '#gradientTo', '#d8d8d8');
+    await expect(page.locator('#contrastWarning')).toContainText('Contrast is very low in part of the gradient');
+    await expect.poll(async () => ((await readHistory(page))[0] || {}).style, { timeout: 5000 }).toEqual({ gradient: { type: 'radial', to: '#d8d8d8' } });
+  });
+
+  test('a transparent background: checkerboard, warning, a PNG with transparency, an SVG with no background', async ({ page }, testInfo) => {
+    await openApp(page);
+    await fillSample(page, 'text');
+    const payload = SAMPLES.text.payload;
+    await page.getByRole('checkbox', { name: 'Transparent background' }).check();
+    await expect(page.locator('#transparentNote')).toHaveText('Transparent codes need a light surface behind them to scan.');
+    await expect(page.locator('.preview-frame')).toHaveClass(/transparent/);
+    expect(await page.locator('#qrCanvas').evaluate((c) => getComputedStyle(c).backgroundImage)).toMatch(/conic-gradient/);
+    await expect(page.locator('#bgColor')).toBeDisabled();
+    await scanCheckSettled(page);
+    await expect(page.locator('#scanCheck')).toHaveText('Scans correctly'); // read as if on a light surface
+
+    const pngPath = testInfo.outputPath('clear.png');
+    await saveDownload(page, '#downloadPng', pngPath);
+    const { PNG } = require('pngjs');
+    const png = PNG.sync.read(fs.readFileSync(pngPath));
+    expect(png.data[3]).toBe(0);
+    const svgPath = testInfo.outputPath('clear.svg');
+    await saveDownload(page, '#downloadSvg', svgPath);
+    expect(fs.readFileSync(svgPath, 'utf8')).not.toContain('<rect');
+
+    // Read mode reads its own transparent PNG.
+    await page.getByRole('radio', { name: 'Read' }).check();
+    await page.locator('#readFile').setInputFiles(pngPath);
+    await expect(page.locator('#readRaw')).toHaveText(payload, { timeout: 15000 });
+
+    await page.getByRole('radio', { name: 'Create' }).check();
+    await page.getByRole('checkbox', { name: 'Transparent background' }).uncheck();
+    await expect(page.locator('#transparentNote')).toBeEmpty();
+    await expect(page.locator('.preview-frame')).not.toHaveClass(/transparent/);
+  });
+
+  test('the margin: 0 to 8 modules, with a warning below 4', async ({ page }) => {
+    await openApp(page);
+    await fillSample(page, 'phone');
+    await expect(page.locator('#quietOutput')).toHaveText('4 modules');
+    await expect(page.locator('#quietWarning')).toBeEmpty();
+    const n = Number((await page.locator('#capacityText').textContent()).match(/(\d+) × /)[1]);
+    for (const quiet of [0, 1, 3, 8]) {
+      await setValue(page, '#quietRange', String(quiet));
+      await expect(page.locator('#quietOutput')).toHaveText(`${quiet} module${quiet === 1 ? '' : 's'}`);
+      await expect(page.locator('#quietWarning')).toHaveText(quiet < 4 ? 'Some scanners need a margin of 4 modules to find the code. With less, they may not read it.' : '');
+      await expect(page.locator('#sizeNote')).toContainText(`${Math.floor(512 / (n + 2 * quiet))} px per module`);
+    }
+    await expect.poll(async () => ((await readHistory(page))[0] || {}).style, { timeout: 5000 }).toEqual({ quiet: 8 });
+    await page.reload();
+    await page.locator('#historyList button').first().click();
+    await expect(page.locator('#quietRange')).toHaveValue('8');
   });
 });

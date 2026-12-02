@@ -462,6 +462,50 @@
               <span id="eyeColorValue" class="mono" aria-hidden="true">#000000</span>
             </div>
           </div>
+
+          <fieldset class="field choice">
+            <legend>Fill</legend>
+            <div class="segmented">
+              <input type="radio" name="fill" id="fill-solid" value="solid" checked><label for="fill-solid">Solid</label>
+              <input type="radio" name="fill" id="fill-linear" value="linear"><label for="fill-linear">Linear</label>
+              <input type="radio" name="fill" id="fill-radial" value="radial"><label for="fill-radial">Radial</label>
+            </div>
+          </fieldset>
+          <!-- A gradient runs from the foreground color to the second color. -->
+          <div id="gradientFields" class="field-row" hidden>
+            <div class="field color-field">
+              <label for="gradientTo">Second color</label>
+              <div class="color-input">
+                <input id="gradientTo" type="color" value="#666666">
+                <span id="gradientToValue" class="mono" aria-hidden="true">#666666</span>
+              </div>
+            </div>
+            <div id="angleField" class="field">
+              <div class="label-row">
+                <label for="gradientAngle">Angle</label>
+                <output id="angleOutput" for="gradientAngle" class="mono">45°</output>
+              </div>
+              <input id="gradientAngle" type="range" min="0" max="345" step="15" value="45">
+            </div>
+          </div>
+
+          <div class="check-block">
+            <label class="check">
+              <input id="transparentBg" type="checkbox">
+              Transparent background
+            </label>
+            <p id="transparentNote" class="message" data-kind="warn" role="status" aria-live="polite"></p>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="quietRange">Margin</label>
+              <output id="quietOutput" for="quietRange" class="mono">4 modules</output>
+            </div>
+            <input id="quietRange" type="range" min="0" max="8" step="1" value="4" aria-describedby="quietHelp">
+            <p id="quietHelp" class="field-help">The blank border around the code (its quiet zone).</p>
+            <p id="quietWarning" class="message" data-kind="warn" role="status" aria-live="polite"></p>
+          </div>
         </fieldset>
       </form>
     </section>

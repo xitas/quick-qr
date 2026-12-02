@@ -100,6 +100,21 @@ var Scan = (() => {
    * Scan check: does the drawn code read back as exactly its payload?
    * ------------------------------------------------------------ */
 
+  // Pixels with transparency as they look on a white surface. Transparent
+  // codes need a light surface to scan, and decoders read a transparent pixel
+  // as black, so the scan check and the reader put them on white first.
+  function onWhite({ data, width, height }) {
+    const out = new Uint8ClampedArray(data.length);
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3] / 255;
+      out[i] = data[i] * a + 255 * (1 - a);
+      out[i + 1] = data[i + 1] * a + 255 * (1 - a);
+      out[i + 2] = data[i + 2] * a + 255 * (1 - a);
+      out[i + 3] = 255;
+    }
+    return { data: out, width, height };
+  }
+
   // Read like a typical phone scanner: dark-on-light only, no inverting.
   const readLikeAPhone = (imageData) => read(imageData, 'dontInvert');
 
@@ -242,7 +257,7 @@ self.postMessage({ ready: true });
 
   return {
     MAX_SIDE, decode, decodeCanvas,
-    verdict, check, createChecker, workerSource, createBackgroundDecoder,
+    verdict, check, onWhite, createChecker, workerSource, createBackgroundDecoder,
   };
 })();
 

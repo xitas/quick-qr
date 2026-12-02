@@ -47,39 +47,63 @@ var Contrast = (() => {
     return parts.join(' ');
   }
 
-  // The colors a style paints against its background, and where they are.
+  // A color part way (t from 0 to 1) from a to b, as the gradient paints it.
+  function mix(a, b, t) {
+    const channel = (hex, i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+    return '#' + [0, 1, 2].map((i) => Math.round(channel(a, i) + (channel(b, i) - channel(a, i)) * t).toString(16).padStart(2, '0')).join('');
+  }
+
+  // A transparent code is shown on whatever is behind it; it needs a light
+  // surface to scan, so it's checked against white.
+  const surfaceOf = (style) => (style.transparent ? '#ffffff' : style.bg);
+
+  // The colors a style paints, and where they are. Along a gradient every
+  // sixteenth is checked, so the worst point counts, not just its two ends.
+  const GRADIENT_SAMPLES = 16;
   function inkColors(style) {
-    const inks = [{ color: style.fg, where: null }];
+    const inks = [];
+    if (style.gradient) {
+      for (let i = 0; i <= GRADIENT_SAMPLES; i++) inks.push({ color: mix(style.fg, style.gradient.to, i / GRADIENT_SAMPLES), where: 'gradient' });
+    } else {
+      inks.push({ color: style.fg, where: null });
+    }
     if (style.eyeColor) inks.push({ color: style.eyeColor, where: 'corners' });
     return inks;
   }
 
-  // The lowest contrast any part of the code has with the background.
+  // The lowest contrast any part of the code has with what is behind it.
   function worstContrast(style) {
+    const surface = surfaceOf(style);
     let worst = null;
     for (const ink of inkColors(style)) {
-      const ratio = contrastRatio(ink.color, style.bg);
+      const ratio = contrastRatio(ink.color, surface);
       if (!worst || ratio < worst.ratio) worst = { ...ink, ratio };
     }
     return worst;
   }
 
+  const PLACES = {
+    corners: [' in the corner squares', 'a darker corner color'],
+    gradient: [' in part of the gradient', 'darker gradient colors'],
+  };
+
   // Warning text for a whole style: the worst contrast anywhere in the code,
-  // and light-on-dark if any part is lighter than the background. With one
-  // color it's exactly warning(fg, bg).
+  // and light-on-dark if any part is lighter than the background. For one
+  // color on a background it's exactly warning(fg, bg).
   function styleWarning(style) {
     const inks = inkColors(style);
-    if (inks.length === 1) return warning(style.fg, style.bg);
+    if (inks.length === 1 && !style.transparent) return warning(style.fg, style.bg);
+    const surface = surfaceOf(style);
     const worst = worstContrast(style);
+    const [place, fix] = PLACES[worst.where] || ['', 'a darker foreground'];
+    const lighter = style.transparent ? '' : ' or a lighter background';
     const parts = [];
-    const fix = worst.where === 'corners' ? 'a darker corner color' : 'a darker foreground';
-    const place = worst.where === 'corners' ? ' in the corner squares' : '';
     if (worst.ratio < 3) {
-      parts.push(`Contrast is very low${place} (${formatRatio(worst.ratio, 3)}:1), so most scanners won’t read this. Use ${fix} or a lighter background.`);
+      parts.push(`Contrast is very low${place} (${formatRatio(worst.ratio, 3)}:1), so most scanners won’t read this. Use ${fix}${lighter}.`);
     } else if (worst.ratio < 4.5) {
       parts.push(`Contrast is on the low side${place} (${formatRatio(worst.ratio, 4.5)}:1), so some phones may struggle. Aim for 4.5:1 or more.`);
     }
-    if (inks.some((ink) => luminance(ink.color) > luminance(style.bg))) {
+    if (!style.transparent && inks.some((ink) => luminance(ink.color) > luminance(surface))) {
       parts.push('Light-on-dark codes don’t work with every scanner app. Dark on light is the safest choice.');
     }
     return parts.join(' ');
@@ -87,11 +111,11 @@ var Contrast = (() => {
 
   // For the scan check: is any part lighter than the background, or too faint?
   const styleFlags = (style) => ({
-    inverted: inkColors(style).some((ink) => luminance(ink.color) > luminance(style.bg)),
+    inverted: !style.transparent && inkColors(style).some((ink) => luminance(ink.color) > luminance(style.bg)),
     lowContrast: worstContrast(style).ratio < 3,
   });
 
-  return { luminance, contrastRatio, formatRatio, warning, worstContrast, styleWarning, styleFlags };
+  return { luminance, contrastRatio, formatRatio, warning, mix, worstContrast, styleWarning, styleFlags };
 })();
 
 // Lets Node tests require() this file; ignored in the browser.

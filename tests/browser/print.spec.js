@@ -154,6 +154,9 @@ test.describe('printing', () => {
 
   test('the card is never saved anywhere', async ({ page }) => {
     await openCard(page);
+    // Let the code's own history entry save first (1.5 s after the last edit),
+    // or under load it can land during the test and look like the card saved.
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('quickqr-history') || '[]').length), { timeout: 5000 }).toBe(1);
     const before = await page.evaluate(() => ({ ...localStorage }));
     await page.getByRole('button', { name: 'Print', exact: true }).click();
     await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));

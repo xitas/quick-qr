@@ -77,6 +77,18 @@
     eyeColorOn: $('#eyeColorOn'),
     eyeColor: $('#eyeColor'),
     eyeColorValue: $('#eyeColorValue'),
+    gradientFields: $('#gradientFields'),
+    gradientTo: $('#gradientTo'),
+    gradientToValue: $('#gradientToValue'),
+    angleField: $('#angleField'),
+    gradientAngle: $('#gradientAngle'),
+    angleOutput: $('#angleOutput'),
+    transparent: $('#transparentBg'),
+    transparentNote: $('#transparentNote'),
+    quiet: $('#quietRange'),
+    quietOutput: $('#quietOutput'),
+    quietWarning: $('#quietWarning'),
+    previewFrame: $('.preview-frame'),
   };
 
   const state = {
@@ -273,7 +285,9 @@
     const cur = state.current;
     if (!cur) return;
     // The pixels of the real output: the PNG at the chosen size and colors.
-    const image = els.canvas.getContext('2d').getImageData(0, 0, els.canvas.width, els.canvas.height);
+    let image = els.canvas.getContext('2d').getImageData(0, 0, els.canvas.width, els.canvas.height);
+    // A transparent code is read as it would be on a light surface.
+    if (cur.style.transparent) image = Scan.onWhite(image);
     const context = {
       payload: cur.payload,
       ...Contrast.styleFlags(cur.style),
@@ -349,6 +363,21 @@
     look.eyeColor = els.eyeColorOn.checked ? els.eyeColor.value : null;
     els.eyeColor.disabled = !els.eyeColorOn.checked;
     els.eyeColorValue.textContent = els.eyeColorOn.checked ? els.eyeColor.value : 'Foreground';
+
+    // Fill: solid, or a gradient from the foreground to the second color.
+    const fill = (radiosNamed('fill').find((r) => r.checked) || {}).value || 'solid';
+    look.gradient = fill === 'solid' ? null
+      : fill === 'radial' ? { type: 'radial', to: els.gradientTo.value }
+        : { type: 'linear', to: els.gradientTo.value, angle: Number(els.gradientAngle.value) };
+    els.gradientFields.hidden = fill === 'solid';
+    els.angleField.hidden = fill !== 'linear';
+    els.gradientToValue.textContent = els.gradientTo.value;
+    els.angleOutput.textContent = `${els.gradientAngle.value}°`;
+
+    look.transparent = els.transparent.checked;
+    els.bg.disabled = look.transparent;
+    look.quiet = Number(els.quiet.value);
+    els.quietOutput.textContent = `${look.quiet} module${look.quiet === 1 ? '' : 's'}`;
     return look;
   }
 
@@ -356,6 +385,12 @@
     for (const name of STYLE_RADIOS) radiosNamed(name).forEach((r) => { r.checked = r.value === look[name]; });
     els.eyeColorOn.checked = !!look.eyeColor;
     if (look.eyeColor) els.eyeColor.value = look.eyeColor;
+    const fill = look.gradient ? look.gradient.type : 'solid';
+    radiosNamed('fill').forEach((r) => { r.checked = r.value === fill; });
+    if (look.gradient) els.gradientTo.value = look.gradient.to;
+    if (look.gradient && look.gradient.type === 'linear') els.gradientAngle.value = look.gradient.angle;
+    els.transparent.checked = look.transparent;
+    els.quiet.value = look.quiet;
   }
 
   function readCustomization() {
@@ -369,8 +404,18 @@
     els.sizeOut.textContent = `${state.size} px`;
     els.eclDesc.textContent = ECL_INFO[state.ecl];
     updateContrastWarning();
-    const eyes = Render.eyeWarning(currentStyle());
-    if (els.eyeWarning.textContent !== eyes) els.eyeWarning.textContent = eyes;
+    const style = currentStyle();
+    setText(els.eyeWarning, Render.eyeWarning(style));
+    setText(els.transparentNote, style.transparent ? 'Transparent codes need a light surface behind them to scan.' : '');
+    setText(els.quietWarning, style.quiet < Render.QUIET_ZONE
+      ? `Some scanners need a margin of ${Render.QUIET_ZONE} modules to find the code. With less, they may not read it.`
+      : '');
+    els.previewFrame.classList.toggle('transparent', style.transparent);
+  }
+
+  // Only change a message when it changes, so screen readers announce it once.
+  function setText(el, text) {
+    if (el.textContent !== text) el.textContent = text;
   }
 
   // `style` is a saved entry's style settings (untrusted); older entries have

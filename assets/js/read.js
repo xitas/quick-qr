@@ -117,6 +117,10 @@ var Reader = (() => {
     canvas.height = Math.max(1, Math.round(h * scale));
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingQuality = 'high';
+    // Transparent parts become white, as a code on a light surface would look
+    // (otherwise they read as black, and a transparent code can't be read).
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
     if (source.close) source.close();
     return canvas;
