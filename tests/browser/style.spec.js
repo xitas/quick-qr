@@ -3,7 +3,7 @@
 
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
-const { openApp, fillSample, saveDownload, readHistory, SAMPLES } = require('./helpers.js');
+const { openApp, fillSample, saveDownload, readHistory, decodeCanvas, decodeSvgFile, SAMPLES } = require('./helpers.js');
 
 // The drawing code from before styles existed, word for word, so the default
 // style's downloads can be compared byte for byte in the same browser.
@@ -79,5 +79,49 @@ test.describe('the default style', () => {
     await page.locator('#historyList button').first().click();
     await expect(page.locator('#actionStatus')).toHaveText('Loaded from history');
     expect(await page.evaluate(() => document.getElementById('qrCanvas').toDataURL())).toBe(before);
+  });
+});
+
+// Wait for the scan check of the current drawing to finish.
+async function scanCheckSettled(page) {
+  await expect(page.locator('#scanCheck')).not.toHaveAttribute('aria-busy', 'true', { timeout: 15000 });
+  await expect(page.locator('#scanCheck')).not.toBeEmpty();
+}
+
+test.describe('module shapes', () => {
+  test('each shape draws, scans in the preview and the SVG, and passes the scan check', async ({ page }, testInfo) => {
+    test.slow(); // four shapes, each decoded from the canvas and the SVG with two readers
+    await openApp(page);
+    await fillSample(page, 'email');
+    const payload = SAMPLES.email.payload;
+    const drawn = new Set();
+    for (const shape of ['Square', 'Rounded', 'Dots', 'Connected']) {
+      await page.locator(`label[for="modules-${shape.toLowerCase()}"]`).click();
+      await scanCheckSettled(page);
+      await expect(page.locator('#scanCheck')).toHaveText('Scans correctly');
+      drawn.add(await page.evaluate(() => document.getElementById('qrCanvas').toDataURL()));
+      expect(await decodeCanvas(page), shape).toEqual({ jsqr: payload, zxing: payload });
+      const svgPath = testInfo.outputPath(`${shape}.svg`);
+      await saveDownload(page, '#downloadSvg', svgPath);
+      expect(await decodeSvgFile(svgPath), shape).toEqual({ jsqr: payload, zxing: payload });
+    }
+    expect(drawn.size).toBe(4); // each shape looks different
+  });
+
+  test('the shape is a keyboard radio group, saved in history and restored when loaded', async ({ page }) => {
+    await openApp(page);
+    await fillSample(page, 'phone');
+    await page.getByRole('radio', { name: 'Square', exact: true }).focus();
+    await page.keyboard.press('ArrowRight'); // Rounded
+    await page.keyboard.press('ArrowRight'); // Dots
+    await expect(page.getByRole('radio', { name: 'Dots', exact: true })).toBeChecked();
+    await expect.poll(async () => (await readHistory(page)).map((e) => e.style), { timeout: 5000 }).toEqual([{ modules: 'dots' }]);
+    const dots = await page.evaluate(() => document.getElementById('qrCanvas').toDataURL());
+
+    await page.locator('label[for="modules-square"]').click();
+    await page.reload();
+    await page.locator('#historyList button').first().click();
+    await expect(page.getByRole('radio', { name: 'Dots', exact: true })).toBeChecked();
+    expect(await page.evaluate(() => document.getElementById('qrCanvas').toDataURL())).toBe(dots);
   });
 });

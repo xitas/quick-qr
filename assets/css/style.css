@@ -359,10 +359,12 @@ input[type="range"]::-moz-range-thumb {
 }
 input[type="range"]:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
-/* Error correction segmented control */
-.ecl > legend { display: flex; align-items: center; gap: 6px; padding: 0; margin-bottom: 6px; }
+/* Segmented controls: error correction and the style choices */
+.ecl > legend, .choice > legend { display: flex; align-items: center; gap: 6px; padding: 0; margin-bottom: 6px; }
+/* Equal widths in one row; with large text the options wrap rather than
+   making the page scroll sideways. */
 .segmented {
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: flex; flex-wrap: wrap;
   padding: 4px; gap: 4px;
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -370,7 +372,8 @@ input[type="range"]:focus-visible { outline-offset: 4px; border-radius: 6px; }
 }
 .segmented input { position: absolute; opacity: 0; pointer-events: none; }
 .segmented label {
-  text-align: center; padding: 6px 0;
+  flex: 1 1 0; min-width: max-content;
+  text-align: center; padding: 6px 8px;
   border-radius: 8px; cursor: pointer;
   color: var(--muted); font-weight: 600;
   transition: background-color .2s var(--ease), color .2s var(--ease);

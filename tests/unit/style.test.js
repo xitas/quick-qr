@@ -87,9 +87,16 @@ describe('the drawing plan', () => {
     for (const quiet of [0, 1, 4, 8]) {
       const svg = Render.buildSvg(qr, 300, { quiet });
       const t = 21 + quiet * 2;
-      assert.match(svg, new RegExp(`viewBox="0 0 ${t} ${t}"`));
       const box = Render.layout(21, 300, quiet);
       assert.equal(box.module, Math.floor(300 / t));
+      if (quiet === 4) {
+        assert.match(svg, new RegExp(`viewBox="0 0 ${t} ${t}"`)); // the default style, as always
+      } else {
+        // Styled: the SVG lines up with the PNG's whole-pixel layout.
+        const [vx, , vw] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+        assert.ok(Math.abs(vw * box.module - 300) < 1e-4);
+        assert.ok(Math.abs((quiet - vx) * box.module - box.offset) < 1e-3);
+      }
       const canvas = createCanvas(1, 1);
       assert.deepEqual({ ...Render.drawToCanvas(canvas, qr, 300, { quiet }) }, { ...box });
     }

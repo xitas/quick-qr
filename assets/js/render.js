@@ -68,10 +68,12 @@ var Render = (() => {
    * Styles come from the page and from saved history (untrusted), so
    * normalizeStyle() keeps only known values and fills in the defaults.
    * ------------------------------------------------------------ */
+  const MODULE_SHAPES = ['square', 'rounded', 'dots', 'connected'];
   const DEFAULT_STYLE = Object.freeze({
     fg: '#000000',
     bg: '#ffffff',
     quiet: QUIET_ZONE,           // blank modules around the code
+    modules: 'square',           // one of MODULE_SHAPES
   });
   const MAX_QUIET = 8;
 
@@ -84,6 +86,7 @@ var Render = (() => {
       fg: isHex(s.fg) ? s.fg.toLowerCase() : DEFAULT_STYLE.fg,
       bg: isHex(s.bg) ? s.bg.toLowerCase() : DEFAULT_STYLE.bg,
       quiet: Number.isInteger(quiet) && quiet >= 0 && quiet <= MAX_QUIET ? quiet : DEFAULT_STYLE.quiet,
+      modules: MODULE_SHAPES.includes(s.modules) ? s.modules : DEFAULT_STYLE.modules,
     };
   }
 
@@ -128,23 +131,173 @@ var Render = (() => {
   }
 
   /* ------------------------------------------------------------
+   * Function patterns: the parts scanners use to find and line up the code.
+   * Only data modules take the chosen shape. The three corner squares (finder
+   * patterns), the alignment patterns and the timing lines keep their normal
+   * square modules, so styled codes still scan.
+   * ------------------------------------------------------------ */
+  const FINDER = 1;
+  const ALIGNMENT = 2;
+  const TIMING = 3;
+
+  // Centers of the alignment patterns along each axis (QR spec, annex E).
+  function alignmentCenters(count) {
+    const version = versionOf(count);
+    if (version < 2) return [];
+    const n = Math.floor(version / 7) + 2;
+    const step = version === 32 ? 26 : Math.ceil((count - 13) / (2 * n - 2)) * 2;
+    const centers = [6];
+    for (let i = 1; i < n; i++) centers.push(count - 7 - (n - 1 - i) * step);
+    return centers;
+  }
+
+  // One byte per module: 0 for data, or FINDER, ALIGNMENT or TIMING.
+  function functionPatterns(count) {
+    const mask = new Uint8Array(count * count);
+    const mark = (r, c, kind) => { if (r >= 0 && c >= 0 && r < count && c < count) mask[r * count + c] = kind; };
+    for (const [r0, c0] of [[0, 0], [0, count - 7], [count - 7, 0]]) {
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) mark(r0 + r, c0 + c, FINDER);
+    }
+    for (let i = 8; i < count - 8; i++) {
+      mark(6, i, TIMING);
+      mark(i, 6, TIMING);
+    }
+    const centers = alignmentCenters(count);
+    const last = centers[centers.length - 1];
+    for (const r of centers) {
+      for (const c of centers) {
+        // The three that would sit on a corner square aren't there.
+        if ((r === 6 && (c === 6 || c === last)) || (r === last && c === 6)) continue;
+        for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) mark(r + dr, c + dc, ALIGNMENT);
+      }
+    }
+    return mask;
+  }
+
+  /* ------------------------------------------------------------
+   * Module shapes, as SVG path data in module units. A shape is its start
+   * point plus a relative path that ends back at the start ([x, y, body]), so
+   * shapes chain with short relative moves and the SVG stays compact. Every
+   * shape is drawn clockwise, so touching shapes join (nonzero fill) and
+   * nothing cuts holes.
+   * ------------------------------------------------------------ */
+  // Short numbers: at most 3 decimals and no leading zero (".25", "-.5").
+  const num = (n) => String(Math.round(n * 1000) / 1000 + 0).replace(/^(-?)0\./, '$1.');
+
+  // Numbers joined as compactly as SVG path syntax allows: no space before a
+  // minus sign, or before ".5" when the previous number already has a dot.
+  function nums(...values) {
+    let out = '';
+    for (const v of values) {
+      const t = typeof v === 'string' ? v : num(v);
+      const glue = out && !(t[0] === '-' || (t[0] === '.' && /\.\d*$/.test(out)));
+      out += (glue ? ' ' : '') + t;
+    }
+    return out;
+  }
+
+  // Arc pieces keep a space before their flags: some parsers can't split "011".
+  const arc = (r, large, dx, dy) => `a${nums(r, r)} 0 ${large} 1${dx < 0 ? '' : ' '}${nums(dx, dy)}`;
+
+  // A 1×1 square with a radius on each corner (top-left, top-right,
+  // bottom-right, bottom-left), starting at its top edge. A radius of .5 on
+  // both corners of a side makes a round end.
+  const cellBodies = new Map();
+  // `quad` draws the corners as quadratic curves: shorter to write, and for
+  // small radii they look the same as circular arcs.
+  function cellShape(x, y, corners, quad = false) {
+    const [tl, tr, br, bl] = corners;
+    const key = corners.join() + quad;
+    if (!cellBodies.has(key)) {
+      const line = (cmd, v) => (Math.abs(v) > 1e-9 ? cmd + num(v) : '');
+      // A corner of radius r turning by (dx, dy); the control point is the square's corner.
+      const corner = (r, dx, dy, horizontalFirst) => {
+        if (!r) return '';
+        if (!quad) return arc(r, 0, dx, dy);
+        return 'q' + (horizontalFirst ? nums(dx, 0, dx, dy) : nums(0, dy, dx, dy));
+      };
+      cellBodies.set(key,
+        line('h', 1 - tl - tr) + corner(tr, tr, tr, true) +
+        line('v', 1 - tr - br) + corner(br, -br, br, false) +
+        line('h', -(1 - br - bl)) + corner(bl, -bl, -bl, true) +
+        // The last side needs no line when its corner is square: z closes it.
+        (tl ? line('v', -(1 - bl - tl)) + corner(tl, tl, -tl, false) : '') + 'z');
+    }
+    return [x + tl, y, cellBodies.get(key)];
+  }
+
+  const SQUARE = [0, 0, 0, 0];
+  const ROUNDED_RADIUS = 0.3;
+  const DOT_RADIUS = 0.42;
+  const CONNECTED_RADIUS = 0.5;  // round ends where a shape stops
+  const FILLET_RADIUS = 0.25;    // smooth inside corners where shapes meet
+
+  const DOT_BODY = arc(DOT_RADIUS, 1, 2 * DOT_RADIUS, 0) + arc(DOT_RADIUS, 1, -2 * DOT_RADIUS, 0) + 'z';
+  const dotShape = (x, y) => [x + 0.5 - DOT_RADIUS, y + 0.5, DOT_BODY];
+
+  // Fills the inside corner of a light module whose two neighbors on that
+  // corner, and the one diagonally between them, are dark, so the dark
+  // shapes around it join with a smooth curve. Starts at the corner.
+  const k = FILLET_RADIUS;
+  const fillet = (cmd, v, dx, dy) => `${cmd}${num(v)}a${nums(k, k)} 0 0 0${dx < 0 ? '' : ' '}${nums(dx, dy)}z`;
+  const CORNERS = [  // [corner offset, its two neighbors, the diagonal between them, body]
+    [[0, 0], [-1, 0], [0, -1], [-1, -1], fillet('h', k, -k, k)],
+    [[1, 0], [-1, 0], [0, 1], [-1, 1], fillet('v', k, -k, -k)],
+    [[1, 1], [1, 0], [0, 1], [1, 1], fillet('h', -k, k, -k)],
+    [[0, 1], [1, 0], [0, -1], [1, -1], fillet('v', -k, k, k)],
+  ];
+
+  /* ------------------------------------------------------------
    * The drawing plan: what to draw, in module units, with the quiet zone
    * included (the code starts at `quiet`). Both outputs follow it:
    * drawToCanvas paints it and buildSvg writes it out.
    *   background: a color, or null for none
-   *   layers: [{ fill, cells, d }], painted in order
-   *     fill:  { color }
-   *     cells: [x, y] of whole 1×1 squares (crisp on the canvas)
-   *     d:     extra SVG path data, in the same units
+   *   layers: [{ fill, cells, shapes }], painted in order
+   *     fill:   { color }
+   *     cells:  [x, y] of whole 1×1 squares
+   *     shapes: [x, y, body] of shaped modules (see above)
    * ------------------------------------------------------------ */
   function plan(qr, styleInput) {
     const style = normalizeStyle(styleInput);
     const count = qr.getModuleCount();
     const q = style.quiet;
+    const mask = functionPatterns(count);
+    const isData = (r, c) => mask[r * count + c] === 0;
+    const dark = (r, c) => r >= 0 && c >= 0 && r < count && c < count && qr.isDark(r, c);
+    // Connected shapes only join data modules, so function patterns keep their exact outline.
+    const darkData = (r, c) => dark(r, c) && isData(r, c);
     const cells = [];
+    const shapes = [];
     for (let r = 0; r < count; r++) {
       for (let c = 0; c < count; c++) {
-        if (qr.isDark(r, c)) cells.push([c + q, r + q]);
+        const x = c + q;
+        const y = r + q;
+        if (!dark(r, c)) {
+          if (style.modules === 'connected' && isData(r, c)) {
+            for (const [[ox, oy], [ar, ac], [br, bc], [dr, dc], body] of CORNERS) {
+              if (darkData(r + ar, c + ac) && darkData(r + br, c + bc) && darkData(r + dr, c + dc)) {
+                shapes.push([x + ox, y + oy, body]);
+              }
+            }
+          }
+          continue;
+        }
+        if (style.modules === 'square' || !isData(r, c)) {
+          cells.push([x, y]);
+        } else if (style.modules === 'rounded') {
+          const rr = ROUNDED_RADIUS;
+          shapes.push(cellShape(x, y, [rr, rr, rr, rr], true));
+        } else if (style.modules === 'dots') {
+          shapes.push(dotShape(x, y));
+        } else {
+          // Round a corner only where neither neighbor on that corner is dark.
+          const up = darkData(r - 1, c);
+          const down = darkData(r + 1, c);
+          const left = darkData(r, c - 1);
+          const right = darkData(r, c + 1);
+          const rr = CONNECTED_RADIUS;
+          shapes.push(cellShape(x, y, [!up && !left ? rr : 0, !up && !right ? rr : 0, !down && !right ? rr : 0, !down && !left ? rr : 0]));
+        }
       }
     }
     return {
@@ -153,8 +306,27 @@ var Render = (() => {
       quiet: q,
       total: count + q * 2,
       background: style.bg,
-      layers: [{ fill: { color: style.fg }, cells, d: '' }],
+      layers: [{ fill: { color: style.fg }, cells, shapes }],
     };
+  }
+
+  const isShaped = (p) => p.layers.some((layer) => layer.shapes.length);
+  // The look from before styles existed: any colors, everything else default.
+  const isDefaultLook = (style) => Object.keys(styleDiff(style)).length === 0;
+
+  // A layer as one SVG path. Squares only: absolute squares, exactly as before
+  // styles existed. With shapes: everything chained with relative moves.
+  function layerPath(layer) {
+    if (!layer.shapes.length) return layer.cells.map(([x, y]) => `M${x} ${y}h1v1h-1z`).join('');
+    let d = '';
+    let px = null;
+    let py = null;
+    for (const [x, y, body] of layer.cells.map(([cx, cy]) => cellShape(cx, cy, SQUARE)).concat(layer.shapes)) {
+      d += (px === null ? `M${nums(x, y)}` : `m${nums(x - px, y - py)}`) + body;
+      px = x;
+      py = y;
+    }
+    return d;
   }
 
   // Draw onto a canvas at the exact pixel size, using layout() above.
@@ -175,11 +347,21 @@ var Render = (() => {
     const edge = (i) => box.offset + Math.round((i - p.quiet) * box.module);
     for (const layer of p.layers) {
       ctx.fillStyle = layer.fill.color;
-      for (const [x, y] of layer.cells) {
-        const x0 = edge(x);
-        const y0 = edge(y);
-        ctx.fillRect(x0, y0, edge(x + 1) - x0, edge(y + 1) - y0);
+      if (!layer.shapes.length) {
+        for (const [x, y] of layer.cells) {
+          const x0 = edge(x);
+          const y0 = edge(y);
+          ctx.fillRect(x0, y0, edge(x + 1) - x0, edge(y + 1) - y0);
+        }
+        continue;
       }
+      // Shaped modules: the same path data as the SVG, scaled to pixels. With
+      // whole-pixel modules the square cells in it still land on whole pixels.
+      ctx.save();
+      ctx.translate(box.offset - p.quiet * box.module, box.offset - p.quiet * box.module);
+      ctx.scale(box.module, box.module);
+      ctx.fill(new Path2D(layerPath(layer)));
+      ctx.restore();
     }
     return box;
   }
@@ -187,25 +369,36 @@ var Render = (() => {
   // Vector version: a <path> per layer in module units, scaled by the viewBox.
   function buildSvg(qr, size, styleOrFg, bg) {
     const p = plan(qr, styleFrom(styleOrFg, bg));
-    const t = p.total;
-    let body = p.background ? `<rect width="${t}" height="${t}" fill="${p.background}"/>` : '';
+    const shaped = isShaped(p);
+    // Styled codes line their modules up with whole pixels at the SVG's own
+    // size, exactly as the PNG does (layout() above), so the two match: modules
+    // on fractional pixels blur and can stop dense codes scanning. The default
+    // style keeps the plain viewBox it always had, so its SVG is unchanged.
+    const box = layout(p.count, size, p.quiet);
+    let view = [0, 0, p.total, p.total];
+    if (!isDefaultLook(p.style) && box.even) {
+      const start = p.quiet - box.offset / box.module;
+      view = [start, start, size / box.module, size / box.module];
+    }
+    // Six decimals, so the modules land within a millionth of a pixel.
+    const [vx, vy, vw, vh] = view.map((v) => String(Math.round(v * 1e6) / 1e6 + 0));
+    const at = vx === '0' && vy === '0' ? '' : `x="${vx}" y="${vy}" `;
+    let body = p.background ? `<rect ${at}width="${vw}" height="${vh}" fill="${p.background}"/>` : '';
     for (const layer of p.layers) {
-      let d = '';
-      for (const [x, y] of layer.cells) d += `M${x} ${y}h1v1h-1z`;
-      d += layer.d;
+      const d = layerPath(layer);
       if (d) body += `<path d="${d}" fill="${layer.fill.color}"/>`;
     }
-    return `<?xml version="1.0" encoding="UTF-8"?>
-` +
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges">` +
-      `${body}</svg>
-`;
+    // Crisp edges suit squares only; curves need smoothing.
+    const crisp = shaped ? '' : ' shape-rendering="crispEdges"';
+    return `<?xml version="1.0" encoding="UTF-8"?>\n` +
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${vx} ${vy} ${vw} ${vh}"${crisp}>` +
+      `${body}</svg>\n`;
   }
 
   return {
-    QUIET_ZONE, MAX_QUIET, MIN_SCAN_MODULE, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY, DEFAULT_STYLE,
+    QUIET_ZONE, MAX_QUIET, MIN_SCAN_MODULE, MODULE_SHAPES, FINDER, ALIGNMENT, TIMING, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY, DEFAULT_STYLE,
     setupLibrary, createQr, utf8Length, versionOf, capacity, tooMuchDataMessage,
-    normalizeStyle, styleDiff, plan, layout, sizeForModule, drawToCanvas, buildSvg,
+    normalizeStyle, styleDiff, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
   };
 })();
 

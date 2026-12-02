@@ -331,7 +331,25 @@
     H: 'High: recovers about 30% damage. Best for rough surfaces or a logo overlay.',
   };
 
+  // Style choices are radio groups named after the style setting they hold.
+  const STYLE_RADIOS = ['modules'];
+  const radiosNamed = (name) => $$(`input[type="radio"][name="${name}"]`);
+
+  function readLook() {
+    const look = { ...state.look };
+    for (const name of STYLE_RADIOS) {
+      const on = radiosNamed(name).find((r) => r.checked);
+      if (on) look[name] = on.value;
+    }
+    return look;
+  }
+
+  function writeLook(look) {
+    for (const name of STYLE_RADIOS) radiosNamed(name).forEach((r) => { r.checked = r.value === look[name]; });
+  }
+
   function readCustomization() {
+    state.look = readLook();
     state.fg = els.fg.value;
     state.bg = els.bg.value;
     state.size = Number(els.size.value);
@@ -348,6 +366,7 @@
   function writeCustomization({ fg, bg, size, ecl, style }) {
     const { fg: _fg, bg: _bg, ...look } = Render.normalizeStyle(style);
     state.look = look;
+    writeLook(look);
     els.fg.value = fg;
     els.bg.value = bg;
     els.size.value = size;

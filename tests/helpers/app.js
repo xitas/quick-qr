@@ -16,6 +16,10 @@ globalThis.qrcode = require(LIB);
 // The bundled reader, which scan.js also finds as a global.
 globalThis.jsQR = require(path.join(ROOT, 'assets', 'vendor', 'jsqr', 'jsQR.js'));
 
+// Styled codes are drawn with Path2D, which browsers have and Node doesn't.
+// Tests draw on @napi-rs/canvas canvases, so use its Path2D.
+globalThis.Path2D = require('@napi-rs/canvas').Path2D;
+
 const QrTypes = require(path.join(JS, 'qr-types.js'));
 // qr-parse.js uses QrTypes as a global, as in the browser.
 globalThis.QrTypes = QrTypes;
