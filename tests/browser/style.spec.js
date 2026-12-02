@@ -111,17 +111,76 @@ test.describe('module shapes', () => {
   test('the shape is a keyboard radio group, saved in history and restored when loaded', async ({ page }) => {
     await openApp(page);
     await fillSample(page, 'phone');
-    await page.getByRole('radio', { name: 'Square', exact: true }).focus();
+    await page.locator('#modules-square').focus();
     await page.keyboard.press('ArrowRight'); // Rounded
     await page.keyboard.press('ArrowRight'); // Dots
-    await expect(page.getByRole('radio', { name: 'Dots', exact: true })).toBeChecked();
+    await expect(page.locator('#modules-dots')).toBeChecked();
     await expect.poll(async () => (await readHistory(page)).map((e) => e.style), { timeout: 5000 }).toEqual([{ modules: 'dots' }]);
     const dots = await page.evaluate(() => document.getElementById('qrCanvas').toDataURL());
 
     await page.locator('label[for="modules-square"]').click();
     await page.reload();
     await page.locator('#historyList button').first().click();
-    await expect(page.getByRole('radio', { name: 'Dots', exact: true })).toBeChecked();
+    await expect(page.locator('#modules-dots')).toBeChecked();
     expect(await page.evaluate(() => document.getElementById('qrCanvas').toDataURL())).toBe(dots);
+  });
+});
+
+test.describe('corner eyes', () => {
+  const setColor = (page, sel, v) => page.locator(sel).evaluate((el, val) => { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+
+  test('matching corners scan; mixed ones show the warning; the choice is saved and restored', async ({ page }) => {
+    await openApp(page);
+    await fillSample(page, 'phone');
+    const payload = SAMPLES.phone.payload;
+    await page.locator('label[for="eyeFrame-circle"]').click();
+    await page.locator('label[for="eyeBall-dot"]').click();
+    await expect(page.locator('#eyeWarning')).toBeEmpty();
+    await scanCheckSettled(page);
+    await expect(page.locator('#scanCheck')).toHaveText('Scans correctly');
+    expect(await decodeCanvas(page)).toEqual({ jsqr: payload, zxing: payload });
+
+    await page.locator('label[for="eyeBall-square"]').click();
+    await expect(page.locator('#eyeWarning')).toHaveText('This corner frame and center don’t match, so some scanners can’t find the code. With a Circle frame, use a Circle or Dot center.');
+    await page.locator('label[for="eyeBall-circle"]').click();
+    await expect(page.locator('#eyeWarning')).toBeEmpty();
+    await expect.poll(async () => ((await readHistory(page))[0] || {}).style, { timeout: 5000 }).toEqual({ eyeFrame: 'circle', eyeBall: 'circle' });
+
+    await page.reload();
+    await expect(page.locator('#eyeFrame-square')).toBeChecked();
+    await page.locator('#historyList button').first().click();
+    await expect(page.locator('#eyeFrame-circle')).toBeChecked();
+    await expect(page.locator('#eyeBall-circle')).toBeChecked();
+  });
+
+  test('a separate corner color: off by default, used when on, contrast-checked and saved', async ({ page }) => {
+    await openApp(page);
+    await fillSample(page, 'text');
+    const pick = page.locator('#eyeColor');
+    await expect(pick).toBeDisabled();
+    await expect(page.locator('#eyeColorValue')).toHaveText('Foreground');
+    const before = await page.evaluate(() => document.getElementById('qrCanvas').toDataURL());
+
+    await page.getByRole('checkbox', { name: 'Separate color for the corners' }).check();
+    await expect(pick).toBeEnabled();
+    await setColor(page, '#eyeColor', '#dddddd');
+    await expect(page.locator('#contrastWarning')).toContainText('Contrast is very low in the corner squares');
+    await setColor(page, '#eyeColor', '#5a5a5a');
+    await expect(page.locator('#contrastWarning')).toBeEmpty();
+    expect(await page.evaluate(() => document.getElementById('qrCanvas').toDataURL())).not.toBe(before);
+    const corner = await page.evaluate(() => {
+      const c = document.getElementById('qrCanvas');
+      const box = Render.layout(Number(document.getElementById('capacityText').textContent.match(/(\d+) × /)[1]), c.width);
+      const p = Math.floor(box.offset + 3.5 * box.module);
+      return [...c.getContext('2d').getImageData(p, p, 1, 1).data.slice(0, 3)];
+    });
+    expect(corner).toEqual([0x5a, 0x5a, 0x5a]);
+    await scanCheckSettled(page);
+    await expect(page.locator('#scanCheck')).toHaveText('Scans correctly');
+    await expect.poll(async () => ((await readHistory(page))[0] || {}).style, { timeout: 5000 }).toEqual({ eyeColor: '#5a5a5a' });
+
+    await page.getByRole('checkbox', { name: 'Separate color for the corners' }).uncheck();
+    await expect(pick).toBeDisabled();
+    expect(await page.evaluate(() => document.getElementById('qrCanvas').toDataURL())).toBe(before);
   });
 });

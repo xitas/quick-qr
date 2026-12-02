@@ -107,14 +107,15 @@ var Scan = (() => {
     inverted: 'light-on-dark colors',
     contrast: 'low contrast',
     module: 'modules too small',
+    eyes: 'a corner frame and center that don’t match',
   };
 
   // The result to show. `decoded` is the text read back (null if none);
   // the flags describe the drawing, so a failure can name its likely reason.
-  function verdict({ decoded, payload, inverted = false, lowContrast = false, tooSmall = false }) {
+  function verdict({ decoded, payload, inverted = false, lowContrast = false, tooSmall = false, mixedEyes = false }) {
     if (decoded === payload) return { status: 'ok', reason: null, message: 'Scans correctly' };
     if (typeof decoded === 'string') return { status: 'mismatch', reason: null, message: 'Reads as different text' };
-    const reason = inverted ? 'inverted' : lowContrast ? 'contrast' : tooSmall ? 'module' : null;
+    const reason = inverted ? 'inverted' : lowContrast ? 'contrast' : tooSmall ? 'module' : mixedEyes ? 'eyes' : null;
     return {
       status: 'unreadable',
       reason,

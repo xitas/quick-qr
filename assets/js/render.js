@@ -69,11 +69,16 @@ var Render = (() => {
    * normalizeStyle() keeps only known values and fills in the defaults.
    * ------------------------------------------------------------ */
   const MODULE_SHAPES = ['square', 'rounded', 'dots', 'connected'];
+  const EYE_FRAMES = ['square', 'rounded', 'circle'];
+  const EYE_BALLS = ['square', 'rounded', 'circle', 'dot'];
   const DEFAULT_STYLE = Object.freeze({
     fg: '#000000',
     bg: '#ffffff',
     quiet: QUIET_ZONE,           // blank modules around the code
     modules: 'square',           // one of MODULE_SHAPES
+    eyeFrame: 'square',          // the corner squares' outer ring: one of EYE_FRAMES
+    eyeBall: 'square',           // and their center: one of EYE_BALLS
+    eyeColor: null,              // a color for the corner squares, or null for the foreground
   });
   const MAX_QUIET = 8;
 
@@ -87,6 +92,9 @@ var Render = (() => {
       bg: isHex(s.bg) ? s.bg.toLowerCase() : DEFAULT_STYLE.bg,
       quiet: Number.isInteger(quiet) && quiet >= 0 && quiet <= MAX_QUIET ? quiet : DEFAULT_STYLE.quiet,
       modules: MODULE_SHAPES.includes(s.modules) ? s.modules : DEFAULT_STYLE.modules,
+      eyeFrame: EYE_FRAMES.includes(s.eyeFrame) ? s.eyeFrame : DEFAULT_STYLE.eyeFrame,
+      eyeBall: EYE_BALLS.includes(s.eyeBall) ? s.eyeBall : DEFAULT_STYLE.eyeBall,
+      eyeColor: isHex(s.eyeColor) ? s.eyeColor.toLowerCase() : null,
     };
   }
 
@@ -197,7 +205,8 @@ var Render = (() => {
   }
 
   // Arc pieces keep a space before their flags: some parsers can't split "011".
-  const arc = (r, large, dx, dy) => `a${nums(r, r)} 0 ${large} 1${dx < 0 ? '' : ' '}${nums(dx, dy)}`;
+  // sweep 1 turns clockwise on screen, 0 counterclockwise.
+  const arc = (r, large, dx, dy, sweep = 1) => `a${nums(r, r)} 0 ${large} ${sweep}${dx < 0 ? '' : ' '}${nums(dx, dy)}`;
 
   // A 1×1 square with a radius on each corner (top-left, top-right,
   // bottom-right, bottom-left), starting at its top edge. A radius of .5 on
@@ -248,6 +257,62 @@ var Render = (() => {
   ];
 
   /* ------------------------------------------------------------
+   * Corner eyes: the three finder patterns, drawn as an outer frame (7×7 with
+   * a 5×5 hole) and a 3×3 center. The hole is drawn counterclockwise, so it
+   * cuts through the frame. A shape here may end away from its start, so it
+   * carries its end point: [x, y, body, endX, endY].
+   * ------------------------------------------------------------ */
+  // A w×w square with corner radius r, starting r along its top edge.
+  function roundSquare(w, r, clockwise) {
+    const side = (cmd, v) => (Math.abs(v) > 1e-9 ? cmd + num(v) : '');
+    const s = w - 2 * r;
+    const turn = (dx, dy) => (r ? arc(r, 0, dx, dy, clockwise ? 1 : 0) : '');
+    return clockwise
+      ? side('h', s) + turn(r, r) + side('v', s) + turn(-r, r) + side('h', -s) + turn(-r, -r) + side('v', -s) + turn(r, -r) + 'z'
+      : turn(-r, r) + side('v', s) + turn(r, r) + side('h', s) + turn(r, -r) + side('v', -s) + turn(-r, -r) + 'z';
+  }
+  // A circle of radius R, starting at its leftmost point.
+  const circle = (R, clockwise) => arc(R, 1, 2 * R, 0, clockwise ? 1 : 0) + arc(R, 1, -2 * R, 0, clockwise ? 1 : 0) + 'z';
+
+  // [outline at (0, 0) of a w×w box, start point within that box]
+  function outline(kind, w, clockwise) {
+    if (kind === 'circle') return [circle(w / 2, clockwise), [0, w / 2]];
+    // Rounded corners are concentric: the hole's radius is 1 less, the center's 2 less.
+    const r = kind === 'rounded' ? EYE_RADIUS - (7 - w) / 2 : 0;
+    return [roundSquare(w, r, clockwise), [r, 0]];
+  }
+  const EYE_RADIUS = 2.5;        // outer corner radius of a rounded eye frame (it is 7 wide)
+  const DOT_BALL = 1.35;         // radius of the "dot" center (a circle center is 1.5)
+
+  function eyeShapes(fx, fy, frame, ball) {
+    const [outer, [ox, oy]] = outline(frame, 7, true);
+    const [inner, [ix, iy]] = outline(frame, 5, false);
+    // From the outer start to the hole's start (the hole sits 1 module in).
+    const hx = 1 + ix - ox;
+    const hy = 1 + iy - oy;
+    const ring = [fx + ox, fy + oy, `${outer}m${nums(hx, hy)}${inner}`, hx, hy];
+    const center = ball === 'dot'
+      ? [fx + 3.5 - DOT_BALL, fy + 3.5, circle(DOT_BALL, true)]
+      : (() => { const [body, [bx, by]] = outline(ball, 3, true); return [fx + 2 + bx, fy + 2 + by, body]; })();
+    return [ring, center];
+  }
+
+  // Centers that scan reliably inside each frame (measured by the scan matrix
+  // in tests/slow). Scanners find the corners by a 1:1:3:1:1 run of dark and
+  // light across, down and diagonally; matching shapes keep that ratio in every
+  // direction, mixed ones break it on the diagonals.
+  const EYE_MATCHES = { square: ['square', 'rounded'], rounded: ['rounded', 'circle'], circle: ['circle', 'dot'] };
+  const EYE_NAMES = { square: 'Square', rounded: 'Rounded', circle: 'Circle', dot: 'Dot' };
+
+  // Warning text for a corner frame and center that don't go together, or ''.
+  function eyeWarning(styleInput) {
+    const s = normalizeStyle(styleInput);
+    if (EYE_MATCHES[s.eyeFrame].includes(s.eyeBall)) return '';
+    const [a, b] = EYE_MATCHES[s.eyeFrame].map((kind) => EYE_NAMES[kind]);
+    return `This corner frame and center don’t match, so some scanners can’t find the code. With a ${EYE_NAMES[s.eyeFrame]} frame, use a ${a} or ${b} center.`;
+  }
+
+  /* ------------------------------------------------------------
    * The drawing plan: what to draw, in module units, with the quiet zone
    * included (the code starts at `quiet`). Both outputs follow it:
    * drawToCanvas paints it and buildSvg writes it out.
@@ -255,7 +320,9 @@ var Render = (() => {
    *   layers: [{ fill, cells, shapes }], painted in order
    *     fill:   { color }
    *     cells:  [x, y] of whole 1×1 squares
-   *     shapes: [x, y, body] of shaped modules (see above)
+   *     shapes: [x, y, body] of shaped modules, or [x, y, body, endX, endY]
+   *             for shapes that end away from their start (see above)
+   * The corner eyes get a layer of their own when they have their own color.
    * ------------------------------------------------------------ */
   function plan(qr, styleInput) {
     const style = normalizeStyle(styleInput);
@@ -268,10 +335,18 @@ var Render = (() => {
     const darkData = (r, c) => dark(r, c) && isData(r, c);
     const cells = [];
     const shapes = [];
+    // Eyes in a shape, or a color, of their own are drawn separately below.
+    const squareEyes = style.eyeFrame === 'square' && style.eyeBall === 'square';
+    const ownEyes = !squareEyes || style.eyeColor;
+    const eyeCells = [];
     for (let r = 0; r < count; r++) {
       for (let c = 0; c < count; c++) {
         const x = c + q;
         const y = r + q;
+        if (ownEyes && mask[r * count + c] === FINDER) {
+          if (dark(r, c)) eyeCells.push([x, y]);
+          continue;
+        }
         if (!dark(r, c)) {
           if (style.modules === 'connected' && isData(r, c)) {
             for (const [[ox, oy], [ar, ac], [br, bc], [dr, dc], body] of CORNERS) {
@@ -300,13 +375,26 @@ var Render = (() => {
         }
       }
     }
+    const layers = [{ fill: { color: style.fg }, cells, shapes }];
+    if (ownEyes) {
+      // Square eyes stay whole-pixel squares; other shapes are outlines.
+      const eyes = squareEyes ? { cells: eyeCells, shapes: [] } : {
+        cells: [],
+        shapes: [[0, 0], [count - 7, 0], [0, count - 7]].flatMap(([c, r]) => eyeShapes(c + q, r + q, style.eyeFrame, style.eyeBall)),
+      };
+      if (style.eyeColor) layers.push({ fill: { color: style.eyeColor }, ...eyes });
+      else {
+        cells.push(...eyes.cells);
+        shapes.push(...eyes.shapes);
+      }
+    }
     return {
       style,
       count,
       quiet: q,
       total: count + q * 2,
       background: style.bg,
-      layers: [{ fill: { color: style.fg }, cells, shapes }],
+      layers,
     };
   }
 
@@ -321,10 +409,11 @@ var Render = (() => {
     let d = '';
     let px = null;
     let py = null;
-    for (const [x, y, body] of layer.cells.map(([cx, cy]) => cellShape(cx, cy, SQUARE)).concat(layer.shapes)) {
+    for (const [x, y, body, ex = 0, ey = 0] of layer.cells.map(([cx, cy]) => cellShape(cx, cy, SQUARE)).concat(layer.shapes)) {
       d += (px === null ? `M${nums(x, y)}` : `m${nums(x - px, y - py)}`) + body;
-      px = x;
-      py = y;
+      // After its last "z" the pen is back at the start of that last outline.
+      px = x + ex;
+      py = y + ey;
     }
     return d;
   }
@@ -396,9 +485,9 @@ var Render = (() => {
   }
 
   return {
-    QUIET_ZONE, MAX_QUIET, MIN_SCAN_MODULE, MODULE_SHAPES, FINDER, ALIGNMENT, TIMING, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY, DEFAULT_STYLE,
+    QUIET_ZONE, MAX_QUIET, MIN_SCAN_MODULE, MODULE_SHAPES, EYE_FRAMES, EYE_BALLS, FINDER, ALIGNMENT, TIMING, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY, DEFAULT_STYLE,
     setupLibrary, createQr, utf8Length, versionOf, capacity, tooMuchDataMessage,
-    normalizeStyle, styleDiff, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
+    normalizeStyle, styleDiff, eyeWarning, EYE_MATCHES, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
   };
 })();
 

@@ -73,6 +73,10 @@
     wifiSecurity: $('#wifi-security'),
     wifiPassword: $('#wifi-password'),
     togglePassword: $('#togglePassword'),
+    eyeWarning: $('#eyeWarning'),
+    eyeColorOn: $('#eyeColorOn'),
+    eyeColor: $('#eyeColor'),
+    eyeColorValue: $('#eyeColorValue'),
   };
 
   const state = {
@@ -94,8 +98,9 @@
   /* ------------------------------------------------------------
    * 3. Color contrast warning
    * ------------------------------------------------------------ */
+  // Every color the code paints is checked against the background.
   function updateContrastWarning() {
-    els.contrast.textContent = Contrast.warning(state.fg, state.bg);
+    els.contrast.textContent = Contrast.styleWarning(currentStyle());
   }
 
   /* ------------------------------------------------------------
@@ -271,9 +276,9 @@
     const image = els.canvas.getContext('2d').getImageData(0, 0, els.canvas.width, els.canvas.height);
     const context = {
       payload: cur.payload,
-      inverted: Contrast.luminance(state.fg) > Contrast.luminance(state.bg),
-      lowContrast: Contrast.contrastRatio(state.fg, state.bg) < 3,
+      ...Contrast.styleFlags(cur.style),
       tooSmall: cur.box.module < Render.MIN_SCAN_MODULE,
+      mixedEyes: !!Render.eyeWarning(cur.style),
     };
     els.scanCheck.dataset.engine = scanDecoder.engine;
     scanChecker.request({ image, context }, showScanCheck);
@@ -332,7 +337,7 @@
   };
 
   // Style choices are radio groups named after the style setting they hold.
-  const STYLE_RADIOS = ['modules'];
+  const STYLE_RADIOS = ['modules', 'eyeFrame', 'eyeBall'];
   const radiosNamed = (name) => $$(`input[type="radio"][name="${name}"]`);
 
   function readLook() {
@@ -341,11 +346,16 @@
       const on = radiosNamed(name).find((r) => r.checked);
       if (on) look[name] = on.value;
     }
+    look.eyeColor = els.eyeColorOn.checked ? els.eyeColor.value : null;
+    els.eyeColor.disabled = !els.eyeColorOn.checked;
+    els.eyeColorValue.textContent = els.eyeColorOn.checked ? els.eyeColor.value : 'Foreground';
     return look;
   }
 
   function writeLook(look) {
     for (const name of STYLE_RADIOS) radiosNamed(name).forEach((r) => { r.checked = r.value === look[name]; });
+    els.eyeColorOn.checked = !!look.eyeColor;
+    if (look.eyeColor) els.eyeColor.value = look.eyeColor;
   }
 
   function readCustomization() {
@@ -359,6 +369,8 @@
     els.sizeOut.textContent = `${state.size} px`;
     els.eclDesc.textContent = ECL_INFO[state.ecl];
     updateContrastWarning();
+    const eyes = Render.eyeWarning(currentStyle());
+    if (els.eyeWarning.textContent !== eyes) els.eyeWarning.textContent = eyes;
   }
 
   // `style` is a saved entry's style settings (untrusted); older entries have

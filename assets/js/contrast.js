@@ -47,7 +47,51 @@ var Contrast = (() => {
     return parts.join(' ');
   }
 
-  return { luminance, contrastRatio, formatRatio, warning };
+  // The colors a style paints against its background, and where they are.
+  function inkColors(style) {
+    const inks = [{ color: style.fg, where: null }];
+    if (style.eyeColor) inks.push({ color: style.eyeColor, where: 'corners' });
+    return inks;
+  }
+
+  // The lowest contrast any part of the code has with the background.
+  function worstContrast(style) {
+    let worst = null;
+    for (const ink of inkColors(style)) {
+      const ratio = contrastRatio(ink.color, style.bg);
+      if (!worst || ratio < worst.ratio) worst = { ...ink, ratio };
+    }
+    return worst;
+  }
+
+  // Warning text for a whole style: the worst contrast anywhere in the code,
+  // and light-on-dark if any part is lighter than the background. With one
+  // color it's exactly warning(fg, bg).
+  function styleWarning(style) {
+    const inks = inkColors(style);
+    if (inks.length === 1) return warning(style.fg, style.bg);
+    const worst = worstContrast(style);
+    const parts = [];
+    const fix = worst.where === 'corners' ? 'a darker corner color' : 'a darker foreground';
+    const place = worst.where === 'corners' ? ' in the corner squares' : '';
+    if (worst.ratio < 3) {
+      parts.push(`Contrast is very low${place} (${formatRatio(worst.ratio, 3)}:1), so most scanners won’t read this. Use ${fix} or a lighter background.`);
+    } else if (worst.ratio < 4.5) {
+      parts.push(`Contrast is on the low side${place} (${formatRatio(worst.ratio, 4.5)}:1), so some phones may struggle. Aim for 4.5:1 or more.`);
+    }
+    if (inks.some((ink) => luminance(ink.color) > luminance(style.bg))) {
+      parts.push('Light-on-dark codes don’t work with every scanner app. Dark on light is the safest choice.');
+    }
+    return parts.join(' ');
+  }
+
+  // For the scan check: is any part lighter than the background, or too faint?
+  const styleFlags = (style) => ({
+    inverted: inkColors(style).some((ink) => luminance(ink.color) > luminance(style.bg)),
+    lowContrast: worstContrast(style).ratio < 3,
+  });
+
+  return { luminance, contrastRatio, formatRatio, warning, worstContrast, styleWarning, styleFlags };
 })();
 
 // Lets Node tests require() this file; ignored in the browser.

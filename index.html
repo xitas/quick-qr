@@ -431,6 +431,37 @@
               <input type="radio" name="modules" id="modules-connected" value="connected"><label for="modules-connected">Connected</label>
             </div>
           </fieldset>
+
+          <!-- The three corner squares (finder patterns). Alignment and timing patterns keep their normal shape. -->
+          <fieldset class="field choice">
+            <legend>Corner frame</legend>
+            <div class="segmented">
+              <input type="radio" name="eyeFrame" id="eyeFrame-square" value="square" checked><label for="eyeFrame-square">Square</label>
+              <input type="radio" name="eyeFrame" id="eyeFrame-rounded" value="rounded"><label for="eyeFrame-rounded">Rounded</label>
+              <input type="radio" name="eyeFrame" id="eyeFrame-circle" value="circle"><label for="eyeFrame-circle">Circle</label>
+            </div>
+          </fieldset>
+          <fieldset class="field choice">
+            <legend>Corner center</legend>
+            <div class="segmented">
+              <input type="radio" name="eyeBall" id="eyeBall-square" value="square" checked><label for="eyeBall-square">Square</label>
+              <input type="radio" name="eyeBall" id="eyeBall-rounded" value="rounded"><label for="eyeBall-rounded">Rounded</label>
+              <input type="radio" name="eyeBall" id="eyeBall-circle" value="circle"><label for="eyeBall-circle">Circle</label>
+              <input type="radio" name="eyeBall" id="eyeBall-dot" value="dot"><label for="eyeBall-dot">Dot</label>
+            </div>
+          </fieldset>
+          <p id="eyeWarning" class="message" data-kind="warn" role="status" aria-live="polite"></p>
+
+          <div class="field eye-color">
+            <label class="check">
+              <input id="eyeColorOn" type="checkbox">
+              Separate color for the corners
+            </label>
+            <div class="color-input">
+              <input id="eyeColor" type="color" value="#000000" aria-label="Corner color" disabled>
+              <span id="eyeColorValue" class="mono" aria-hidden="true">#000000</span>
+            </div>
+          </div>
         </fieldset>
       </form>
     </section>
