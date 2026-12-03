@@ -8,6 +8,8 @@ A simple QR code generator that runs entirely in your browser. Nothing you type 
 
 - **Live preview** that updates as you type
 - **Customization:** foreground and background colors, size from 128 to 1024 px, and error correction level (L, M, Q or H)
+- **Styles:** square, rounded, dot or connected modules; square, rounded or circle corner frames with square, rounded, circle or dot centers, and an optional corner color; solid, linear or radial gradient fills; a transparent background; a margin from 0 to 8 modules; and five one-click presets. Every style is checked by the scan check, and options that some scanners can't read show a warning
+- **Logo in the middle:** add a PNG, JPG, WebP or SVG by choosing, dropping or pasting it, with an optional pad behind it. Error correction goes up to H while a logo is on, and its size is capped so the code still scans. SVG logos are cleaned of scripts and outside links, and logos are never saved
 - **QR types:** text or URL, WiFi, phone, email, contact card (with job title, website, address and note), SMS, location and calendar event
 - **Printable WiFi card:** business card, A6 or a full page, one per page or several with cut lines. It always prints black on white, can show the password in an easy-to-read font, and is never saved
 - **Capacity meter:** shows how full the code is, its version and its number of modules
@@ -49,6 +51,7 @@ assets/
     jsqr-capture.js        Lets the scan check run the QR reader in a worker
     scan.js                Reads QR codes and checks that drawn codes scan
     contrast.js            Color contrast checks and warnings
+    logo.js                Logo file types and SVG logo cleaning
     storage.js             Safe browser storage and the history list
     theme.js               System, light and dark theme switching
     camera.js              Starts and stops the camera for Read mode
