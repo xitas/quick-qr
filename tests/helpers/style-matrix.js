@@ -20,7 +20,8 @@ const PAYLOADS = [
 ];
 const GRADIENTS = [null, { type: 'linear', to: '#555555', angle: 45 }];
 // Logo sizes for each level: none, a small one, and the largest allowed.
-const logoSizes = (ecl) => [null, ...new Set([Render.MIN_LOGO, Render.maxLogoSize(ecl)].filter((s) => s >= Render.MIN_LOGO))];
+// At L there's no logo at all (the app prevents it).
+const logoSizes = (ecl) => (Render.maxLogoSize(ecl) ? [null, ...new Set([Render.MIN_LOGO, Render.maxLogoSize(ecl)])] : [null]);
 
 // Every combination, in a fixed order.
 function combinations() {
