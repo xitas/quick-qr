@@ -81,6 +81,7 @@ var Render = (() => {
     eyeColor: null,              // a color for the corner squares, or null for the foreground
     gradient: null,              // { type: 'linear', to, angle } or { type: 'radial', to }, from fg to `to`
     transparent: false,          // no background: a PNG with transparency, an SVG with no background shape
+    logo: null,                  // see normalizeLogo; never saved in history
   });
   const MAX_QUIET = 8;
 
@@ -99,8 +100,83 @@ var Render = (() => {
       eyeColor: isHex(s.eyeColor) ? s.eyeColor.toLowerCase() : null,
       gradient: normalizeGradient(s.gradient),
       transparent: s.transparent === true,
+      logo: normalizeLogo(s.logo),
     };
   }
+
+  /* ------------------------------------------------------------
+   * Logo in the middle. The logo covers modules, and the code's error
+   * correction has to make up for them, so its size is capped for each level
+   * (measured by the scan matrix in tests/slow, with a margin to spare).
+   *   href:   a data: URL (PNG, or a cleaned SVG: see Logo.clean)
+   *   image:  the same picture, loaded, for the canvas (the page provides it)
+   *   width, height: its own size, for its shape
+   *   size:   the logo's width as a share of the code's width
+   *   pad:    'none', or a 'square', 'rounded' or 'circle' pad in the background color
+   * ------------------------------------------------------------ */
+  const LOGO_PADS = ['none', 'square', 'rounded', 'circle'];
+  const MIN_LOGO = 0.1;
+  const DEFAULT_LOGO = 0.2;
+  // Every pad, module shape and code length scanned with both readers up to:
+  // H 25%, Q 25%, M 15%, and at L not even 10% (it recovers only about 7%).
+  // So L can't have a logo, and the others stop a little below what passed.
+  const LOGO_LIMITS = { L: 0, M: 0.125, Q: 0.2, H: 0.25 };
+  const MAX_LOGO = LOGO_LIMITS.H;
+  const maxLogoSize = (ecl) => (Object.prototype.hasOwnProperty.call(LOGO_LIMITS, ecl) ? LOGO_LIMITS[ecl] : 0);
+
+  function normalizeLogo(logo) {
+    if (!logo || typeof logo !== 'object') return null;
+    if (typeof logo.href !== 'string' || !/^data:image\/(png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(logo.href)) return null;
+    const width = Number(logo.width);
+    const height = Number(logo.height);
+    if (!(width > 0 && height > 0)) return null;
+    const size = Number(logo.size);
+    return {
+      href: logo.href,
+      image: logo.image || null,
+      width,
+      height,
+      size: Number.isFinite(size) ? Math.min(MAX_LOGO, Math.max(MIN_LOGO, size)) : DEFAULT_LOGO,
+      pad: LOGO_PADS.includes(logo.pad) ? logo.pad : 'square',
+    };
+  }
+
+  // Where the logo and its pad go, in module units within the code (0 to count).
+  // The pad is an odd number of modules wide, so it lines up with the modules
+  // around the code's center; it leaves at least half a module around the logo,
+  // and a circle pad is wide enough for the logo's corners.
+  function logoPlacement(logo, count) {
+    const side = logo.size * count;
+    const wide = logo.width >= logo.height;
+    const w = wide ? side : (side * logo.width) / logo.height;
+    const h = wide ? (side * logo.height) / logo.width : side;
+    const c = count / 2;
+    const box = { x: c - w / 2, y: c - h / 2, w, h };
+    if (logo.pad === 'none') return { box, pad: null };
+    const needed = logo.pad === 'circle' ? Math.hypot(w, h) + 0.5 : Math.max(w, h) + 1;
+    let padSide = Math.ceil(needed);
+    if (padSide % 2 !== count % 2) padSide++;
+    return { box, pad: { shape: logo.pad, x: c - padSide / 2, y: c - padSide / 2, side: padSide } };
+  }
+
+  // Is a point inside the pad? (Points in module units within the code.)
+  function inPad(pad, px, py) {
+    const half = pad.side / 2;
+    const cx = pad.x + half;
+    const cy = pad.y + half;
+    const dx = Math.abs(px - cx);
+    const dy = Math.abs(py - cy);
+    if (dx > half || dy > half) return false;
+    if (pad.shape === 'circle') return Math.hypot(dx, dy) <= half;
+    if (pad.shape === 'rounded') {
+      const r = pad.side * PAD_ROUNDING;
+      const ex = dx - (half - r);
+      const ey = dy - (half - r);
+      return ex <= 0 || ey <= 0 || Math.hypot(ex, ey) <= r;
+    }
+    return true;
+  }
+  const PAD_ROUNDING = 0.25;
 
   // A gradient from the foreground color to `to`. Linear ones have an angle in
   // degrees: 0 runs left to right, 90 top to bottom.
@@ -120,7 +196,7 @@ var Render = (() => {
     const n = normalizeStyle(style);
     const diff = {};
     for (const key of Object.keys(DEFAULT_STYLE)) {
-      if (key === 'fg' || key === 'bg') continue;
+      if (key === 'fg' || key === 'bg' || key === 'logo') continue;
       if (JSON.stringify(n[key]) !== JSON.stringify(DEFAULT_STYLE[key])) diff[key] = n[key];
     }
     return diff;
@@ -351,6 +427,9 @@ var Render = (() => {
     const darkData = (r, c) => dark(r, c) && isData(r, c);
     const cells = [];
     const shapes = [];
+    const logo = style.logo ? logoPlacement(style.logo, count) : null;
+    // Modules whose center is under the logo's pad are left out (the pad covers them).
+    const covered = (r, c) => !!(logo && logo.pad) && inPad(logo.pad, c + 0.5, r + 0.5);
     // Eyes in a shape, or a color, of their own are drawn separately below.
     const squareEyes = style.eyeFrame === 'square' && style.eyeBall === 'square';
     const ownEyes = !squareEyes || style.eyeColor;
@@ -363,6 +442,7 @@ var Render = (() => {
           if (dark(r, c)) eyeCells.push([x, y]);
           continue;
         }
+        if (covered(r, c)) continue;
         if (!dark(r, c)) {
           if (style.modules === 'connected' && isData(r, c)) {
             for (const [[ox, oy], [ar, ac], [br, bc], [dr, dc], body] of CORNERS) {
@@ -413,7 +493,20 @@ var Render = (() => {
       total: count + q * 2,
       background: style.transparent ? null : style.bg,
       layers,
+      logo: logo && {
+        ...style.logo,
+        x: logo.box.x + q, y: logo.box.y + q, w: logo.box.w, h: logo.box.h,
+        // On a transparent code the pad stays clear: the modules under it are already gone.
+        pad: logo.pad && !style.transparent ? { ...logo.pad, x: logo.pad.x + q, y: logo.pad.y + q, color: style.bg } : null,
+      },
     };
+  }
+
+  // The pad's outline as path data, in module units.
+  function padPath(pad) {
+    if (pad.shape === 'circle') return `M${nums(pad.x, pad.y + pad.side / 2)}${circle(pad.side / 2, true)}`;
+    const r = pad.shape === 'rounded' ? pad.side * PAD_ROUNDING : 0;
+    return `M${nums(pad.x + r, pad.y)}${roundSquare(pad.side, r, true)}`;
   }
 
   // Where a gradient starts and ends, in module units.
@@ -431,7 +524,7 @@ var Render = (() => {
 
   const isShaped = (p) => p.layers.some((layer) => layer.shapes.length);
   // The look from before styles existed: any colors, everything else default.
-  const isDefaultLook = (style) => Object.keys(styleDiff(style)).length === 0;
+  const isDefaultLook = (style) => Object.keys(styleDiff(style)).length === 0 && !normalizeStyle(style).logo;
 
   // A layer as one SVG path. Squares only: absolute squares, exactly as before
   // styles existed. With shapes: everything chained with relative moves.
@@ -493,6 +586,23 @@ var Render = (() => {
       ctx.fill(new Path2D(layerPath(layer)));
       ctx.restore();
     }
+    const logo = p.logo;
+    if (logo) {
+      ctx.save();
+      ctx.translate(box.offset - p.quiet * box.module, box.offset - p.quiet * box.module);
+      ctx.scale(box.module, box.module);
+      if (logo.pad) {
+        ctx.fillStyle = logo.pad.color;
+        ctx.fill(new Path2D(padPath(logo.pad)));
+      }
+      // The page loads the picture before drawing; without it only the pad shows.
+      if (logo.image) {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(logo.image, logo.x, logo.y, logo.w, logo.h);
+      }
+      ctx.restore();
+    }
     return box;
   }
 
@@ -533,6 +643,12 @@ var Render = (() => {
       body += `<path d="${d}" fill="url(#${id})"/>`;
     });
     if (defs) body = `<defs>${defs}</defs>${body}`;
+    if (p.logo) {
+      const at = (v) => String(Math.round(v * 1e4) / 1e4 + 0);
+      if (p.logo.pad) body += `<path d="${padPath(p.logo.pad)}" fill="${p.logo.pad.color}"/>`;
+      // The picture itself, as a data: URL (a PNG, or the cleaned SVG).
+      body += `<image x="${at(p.logo.x)}" y="${at(p.logo.y)}" width="${at(p.logo.w)}" height="${at(p.logo.h)}" href="${p.logo.href}"/>`;
+    }
     // Crisp edges suit squares only; curves need smoothing.
     const crisp = shaped ? '' : ' shape-rendering="crispEdges"';
     return `<?xml version="1.0" encoding="UTF-8"?>\n` +
@@ -541,9 +657,9 @@ var Render = (() => {
   }
 
   return {
-    QUIET_ZONE, MAX_QUIET, MIN_SCAN_MODULE, MODULE_SHAPES, EYE_FRAMES, EYE_BALLS, FINDER, ALIGNMENT, TIMING, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY, DEFAULT_STYLE,
+    QUIET_ZONE, MAX_QUIET, MIN_SCAN_MODULE, MODULE_SHAPES, EYE_FRAMES, EYE_BALLS, LOGO_PADS, MIN_LOGO, MAX_LOGO, DEFAULT_LOGO, LOGO_LIMITS, FINDER, ALIGNMENT, TIMING, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY, DEFAULT_STYLE,
     setupLibrary, createQr, utf8Length, versionOf, capacity, tooMuchDataMessage,
-    normalizeStyle, styleDiff, eyeWarning, EYE_MATCHES, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
+    normalizeStyle, styleDiff, maxLogoSize, logoPlacement, eyeWarning, EYE_MATCHES, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
   };
 })();
 

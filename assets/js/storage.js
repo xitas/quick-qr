@@ -84,6 +84,11 @@ var Store = (() => {
       thumb: thumbFor(keyPayload, code),
     };
     if (style) entry.style = style;
+    // A logo is never saved (it can be large or private); the entry says it had one.
+    if (code.logoOmitted === true) {
+      entry.logoOmitted = true;
+      entry.key = JSON.stringify([...JSON.parse(entry.key), 'logo']);
+    }
     if (passwordOmitted) entry.passwordOmitted = true;
     return entry;
   }

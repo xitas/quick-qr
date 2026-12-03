@@ -127,9 +127,16 @@ var Scan = (() => {
 
   // The result to show. `decoded` is the text read back (null if none);
   // the flags describe the drawing, so a failure can name its likely reason.
-  function verdict({ decoded, payload, inverted = false, lowContrast = false, tooSmall = false, mixedEyes = false }) {
+  // `logo` is the error correction level when the code has a logo, so a failure
+  // can suggest the fix: raise the level to H, or (at H) a smaller logo.
+  function verdict({ decoded, payload, inverted = false, lowContrast = false, tooSmall = false, mixedEyes = false, logo = null }) {
     if (decoded === payload) return { status: 'ok', reason: null, message: 'Scans correctly' };
     if (typeof decoded === 'string') return { status: 'mismatch', reason: null, message: 'Reads as different text' };
+    if (logo && !inverted && !lowContrast && !tooSmall) {
+      const fix = logo === 'H' ? 'smaller-logo' : 'ecl-h';
+      const advice = fix === 'ecl-h' ? 'Use error correction H' : 'Make the logo smaller';
+      return { status: 'unreadable', reason: 'logo', fix, message: `Couldn’t read this code with the logo. ${advice}.` };
+    }
     const reason = inverted ? 'inverted' : lowContrast ? 'contrast' : tooSmall ? 'module' : mixedEyes ? 'eyes' : null;
     return {
       status: 'unreadable',

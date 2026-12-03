@@ -15,6 +15,7 @@
   const HISTORY_IDLE_MS = 1500;    // wait this long after a valid render before saving to history
   const THUMB_SIZE = 128;          // history thumbnail resolution (shown at 64px)
   const CHECK_SETTLE_MS = 250;     // start the scan check once the preview has settled
+  const LOGO_MAX_PX = 512;         // raster logos are redrawn at most this big
 
   const { TYPES } = QrTypes;
 
@@ -89,6 +90,18 @@
     quietOutput: $('#quietOutput'),
     quietWarning: $('#quietWarning'),
     previewFrame: $('.preview-frame'),
+    logoDrop: $('#logoDrop'),
+    logoThumb: $('#logoThumb'),
+    logoChoose: $('#logoChoose'),
+    logoRemove: $('#logoRemove'),
+    logoFile: $('#logoFile'),
+    logoMessage: $('#logoMessage'),
+    logoOptions: $('#logoOptions'),
+    logoSize: $('#logoSize'),
+    logoSizeOutput: $('#logoSizeOutput'),
+    logoSizeHelp: $('#logoSizeHelp'),
+    scanFix: $('#scanFix'),
+    eclL: $('#ecl-L'),
   };
 
   const state = {
@@ -98,6 +111,8 @@
     size: 512,
     ecl: 'M',
     look: {},        // style settings besides the colors (see Render.normalizeStyle)
+    logo: null,      // the logo picture: { href, image, width, height }; kept only in this tab
+    eclBeforeLogo: null, // the level the user had before a logo raised it to H
     current: null,   // last valid render: { qr, payload, summary, fields, box }
     draftId: null,   // history entry being refined by the current edit streak
   };
@@ -293,6 +308,7 @@
       ...Contrast.styleFlags(cur.style),
       tooSmall: cur.box.module < Render.MIN_SCAN_MODULE,
       mixedEyes: !!Render.eyeWarning(cur.style),
+      logo: cur.style.logo ? state.ecl : null,
     };
     els.scanCheck.dataset.engine = scanDecoder.engine;
     scanChecker.request({ image, context }, showScanCheck);
@@ -309,6 +325,13 @@
     els.scanCheck.dataset.kind = kind;
     els.scanCheck.dataset.status = result ? result.status : '';
     els.scanCheck.dataset.reason = (result && result.reason) || '';
+    // A logo that stops the code scanning: offer the fix.
+    const fix = result && result.fix;
+    els.scanFix.hidden = !fix;
+    if (fix) {
+      els.scanFix.textContent = fix === 'ecl-h' ? 'Use error correction H' : 'Make the logo smaller';
+      els.scanFix.dataset.fix = fix;
+    }
   }
 
   /* ------------------------------------------------------------
@@ -378,6 +401,20 @@
     els.bg.disabled = look.transparent;
     look.quiet = Number(els.quiet.value);
     els.quietOutput.textContent = `${look.quiet} module${look.quiet === 1 ? '' : 's'}`;
+
+    // Logo: the picture, its size (capped for the error correction level) and its pad.
+    const ecl = checkedEcl();
+    const cap = Render.maxLogoSize(ecl) * 100;
+    if (cap && state.logo) {
+      els.logoSize.max = String(cap);
+      if (Number(els.logoSize.value) > cap) els.logoSize.value = String(cap);
+    }
+    const pad = (radiosNamed('logoPad').find((r) => r.checked) || {}).value || 'square';
+    look.logo = state.logo ? { ...state.logo, size: Number(els.logoSize.value) / 100, pad } : null;
+    els.logoSizeOutput.textContent = `${els.logoSize.value}%`;
+    els.logoSizeHelp.textContent = cap ? `Of the code’s width. Up to ${cap}% at error correction ${ecl}, so the code still scans.` : '';
+    // Low error correction can't make up for a logo at all.
+    els.eclL.disabled = !!state.logo;
     return look;
   }
 
@@ -391,6 +428,11 @@
     if (look.gradient && look.gradient.type === 'linear') els.gradientAngle.value = look.gradient.angle;
     els.transparent.checked = look.transparent;
     els.quiet.value = look.quiet;
+  }
+
+  const checkedEcl = () => (els.eclRadios.find((r) => r.checked) || {}).value || 'M';
+  function setEcl(ecl) {
+    els.eclRadios.forEach((r) => { r.checked = r.value === ecl; });
   }
 
   function readCustomization() {
@@ -433,6 +475,8 @@
 
   // Panel inputs are debounced (typing); appearance controls render immediately.
   function onFormChange(e) {
+    if (e.target === els.logoFile) return; // handled by its own listener
+    if (e.target.name === 'ecl' && state.logo) state.eclBeforeLogo = null;
     if (e.target === els.rememberWifi) {
       if (e.type === 'change') setRememberWifi(els.rememberWifi.checked);
       return;
@@ -495,6 +539,154 @@
   });
   ['mouseleave', 'focusout'].forEach((evt) =>
     els.tipWrap.addEventListener(evt, () => els.tipWrap.classList.remove('dismissed')));
+
+  /* ------------------------------------------------------------
+   * 7b. Logo: add by choosing, dropping or pasting a file. The file is
+   *     untrusted: its type is read from its bytes, SVGs are cleaned
+   *     (Logo.clean) and only ever drawn as images, and raster pictures are
+   *     redrawn as a PNG. The logo stays in this tab: it's never saved.
+   * ------------------------------------------------------------ */
+  const loadImage = (src) => new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('That image couldn’t be opened. Try another file.'));
+    img.src = src;
+  });
+
+  async function readLogoFile(file) {
+    if (file.size > Logo.MAX_FILE_BYTES) throw new Error('That file is over 5 MB. Use a smaller logo.');
+    const kind = Logo.sniff(new Uint8Array(await file.slice(0, 2048).arrayBuffer()));
+    if (!kind) throw new Error('Use a PNG, JPG, WebP or SVG image for the logo.');
+    if (kind === 'svg') {
+      const { svg, width, height } = Logo.clean(await file.text());
+      const href = Logo.svgDataUrl(svg);
+      return { href, image: await loadImage(href), width, height };
+    }
+    // One format for both downloads, at a sensible size, with no metadata kept.
+    const url = URL.createObjectURL(file);
+    let img;
+    try { img = await loadImage(url); } finally { URL.revokeObjectURL(url); }
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error('That image is empty.');
+    const scale = Math.min(1, LOGO_MAX_PX / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const href = canvas.toDataURL('image/png');
+    return { href, image: await loadImage(href), width: canvas.width, height: canvas.height };
+  }
+
+  function logoNote(text, kind = 'ok') {
+    els.logoMessage.textContent = text;
+    els.logoMessage.dataset.kind = kind;
+  }
+
+  function showLogo() {
+    const on = !!state.logo;
+    els.logoThumb.hidden = !on;
+    if (on) els.logoThumb.src = state.logo.href;
+    else els.logoThumb.removeAttribute('src');
+    els.logoRemove.hidden = !on;
+    els.logoChoose.textContent = on ? 'Change logo' : 'Add logo';
+    els.logoOptions.hidden = !on;
+  }
+
+  async function setLogo(file) {
+    let logo;
+    try {
+      logo = await readLogoFile(file);
+    } catch (err) {
+      logoNote(err && err.message ? err.message : 'That logo couldn’t be used. Try another file.', 'error');
+      return;
+    }
+    let note = 'Logo added.';
+    // A logo covers modules, so the code needs the most error correction.
+    // The user's own level comes back when the logo is removed.
+    if (!state.logo) {
+      const ecl = checkedEcl();
+      state.eclBeforeLogo = ecl === 'H' ? null : ecl;
+      els.logoSize.value = String(Render.DEFAULT_LOGO * 100);
+      if (ecl !== 'H') {
+        setEcl('H');
+        note = `Logo added. Error correction is now H, so the code still scans with the logo. It goes back to ${ecl} when you remove the logo.`;
+      }
+    }
+    state.logo = logo;
+    showLogo();
+    logoNote(note);
+    readCustomization();
+    render();
+  }
+
+  function removeLogo() {
+    state.logo = null;
+    showLogo();
+    let note = 'Logo removed.';
+    if (state.eclBeforeLogo) {
+      setEcl(state.eclBeforeLogo);
+      note = `Logo removed. Error correction is back to ${state.eclBeforeLogo}.`;
+    }
+    state.eclBeforeLogo = null;
+    logoNote(note);
+    readCustomization();
+    render();
+    els.logoChoose.focus();
+  }
+
+  const imageFile = (list) => Array.from(list || []).find((f) => f && (!f.type || /^image\//i.test(f.type))) || null;
+
+  els.logoChoose.addEventListener('click', () => els.logoFile.click());
+  els.logoFile.addEventListener('change', () => {
+    const file = els.logoFile.files[0];
+    els.logoFile.value = ''; // so choosing the same file again still works
+    if (file) setLogo(file);
+  });
+  els.logoRemove.addEventListener('click', removeLogo);
+  ['dragenter', 'dragover'].forEach((type) => els.logoDrop.addEventListener(type, (e) => {
+    e.preventDefault();
+    els.logoDrop.classList.add('dragging');
+  }));
+  ['dragleave', 'dragend'].forEach((type) => els.logoDrop.addEventListener(type, (e) => {
+    if (!els.logoDrop.contains(e.relatedTarget)) els.logoDrop.classList.remove('dragging');
+  }));
+  els.logoDrop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    els.logoDrop.classList.remove('dragging');
+    const file = imageFile(e.dataTransfer && e.dataTransfer.files);
+    if (file) setLogo(file);
+    else logoNote('Drop an image file: PNG, JPG, WebP or SVG.', 'error');
+  });
+  // Pasting an image in Create mode adds it as the logo (pasting into a text
+  // field still pastes text, as usual).
+  document.addEventListener('paste', (e) => {
+    if (document.documentElement.dataset.mode === 'read') return;
+    if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+    const data = e.clipboardData;
+    const file = data && (imageFile(data.files) ||
+      Array.from(data.items || []).filter((i) => i.kind === 'file').map((i) => i.getAsFile()).find(Boolean));
+    if (!file) return;
+    e.preventDefault();
+    setLogo(file);
+  });
+
+  els.scanFix.addEventListener('click', () => {
+    if (els.scanFix.dataset.fix === 'ecl-h') {
+      setEcl('H');
+      announce('Error correction set to H');
+      readCustomization();
+      render();
+      $('#ecl-H').focus();
+    } else {
+      const smaller = Math.max(Render.MIN_LOGO * 100, Number(els.logoSize.value) - 2.5);
+      els.logoSize.value = String(smaller);
+      announce(`Logo size set to ${els.logoSize.value}%`);
+      readCustomization();
+      render();
+      els.logoSize.focus();
+    }
+  });
 
   /* ------------------------------------------------------------
    * 8. Actions: download PNG / SVG, copy to clipboard
@@ -594,6 +786,7 @@
       size: state.size,
       ecl: state.ecl,
       style: Render.styleDiff(cur.style),
+      logoOmitted: !!cur.style.logo,
     }, { rememberWifiPasswords: Store.rememberWifiPasswords(), thumbFor });
 
     const saved = Store.addToHistory(entry, state.draftId);
@@ -628,6 +821,13 @@
       const label = document.createElement('span');
       label.className = 'history-label';
       label.textContent = entry.summary;
+      if (entry.logoOmitted) {
+        const note = document.createElement('span');
+        note.className = 'history-note';
+        note.textContent = 'Logo not saved';
+        label.append(note);
+        btn.setAttribute('aria-label', `Load ${TYPES[entry.type].label} code: ${entry.summary} (logo not saved)`);
+      }
 
       btn.append(img, label);
       btn.addEventListener('click', () => loadEntry(entry));
@@ -655,6 +855,16 @@
     saveHistoryLater.cancel();
     showTab(entry.type);
     writeFields(entry.type, entry.fields || {});
+    // Logos aren't saved. An entry made with one keeps the logo that's on now;
+    // one made without a logo takes it off, so the code looks as it was.
+    if (entry.logoOmitted) {
+      if (!state.logo) logoNote('This code had a logo, which isn’t saved in history. Add it again to use it.', 'info');
+    } else if (state.logo) {
+      state.logo = null;
+      state.eclBeforeLogo = null;
+      showLogo();
+      logoNote('');
+    }
     writeCustomization(entry);
     renderDebounced.cancel();
     render({ fromHistory: true });

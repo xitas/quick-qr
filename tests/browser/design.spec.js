@@ -46,6 +46,26 @@ const STATES = {
     await page.getByRole('button', { name: 'Print WiFi card' }).click();
     await expect(page.locator('#cardCheck')).not.toBeEmpty();
   },
+  'style options with a logo and warnings': async (page) => {
+    await fillSample(page, 'text');
+    const png = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 60;
+      c.height = 60;
+      const x = c.getContext('2d');
+      x.fillStyle = '#444444';
+      x.fillRect(0, 0, 60, 60);
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    await page.locator('#logoFile').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await expect(page.locator('#logoOptions')).toBeVisible();
+    await page.locator('label[for="eyeFrame-circle"]').click();
+    await page.locator('label[for="fill-linear"]').click();
+    await page.getByRole('checkbox', { name: 'Transparent background' }).check();
+    await page.locator('#quietRange').evaluate((el) => { el.value = '2'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+    await expect(page.locator('#eyeWarning')).not.toBeEmpty();
+    await expect(page.locator('#quietWarning')).not.toBeEmpty();
+  },
   'read: camera on': async (page) => {
     await page.getByRole('radio', { name: 'Read' }).check();
     // A canvas stream stands in for the camera (the design projects have no fake camera).
@@ -92,7 +112,7 @@ async function readGenerated(page, payload) {
 // Every color the interface paints, except the QR code and the color swatches,
 // which show the user's own colors.
 function collectColors() {
-  const skip = (el) => el.closest('#qrCanvas, #readPreview, .history-item img, input[type="color"]');
+  const skip = (el) => el.closest('#qrCanvas, #readPreview, .history-item img, .logo-thumb, input[type="color"]');
   const props = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color',
     'border-left-color', 'outline-color', 'text-decoration-color', 'fill', 'stroke', 'accent-color', 'caret-color',
     'box-shadow', 'column-rule-color'];
@@ -145,8 +165,10 @@ function measureContrast() {
   };
   const results = [];
   const check = (el, text, color, pseudo = '') => {
-    // Text in disabled controls is exempt from WCAG 1.4.3.
-    if (el.closest(':disabled, [aria-disabled="true"]') || !visible(el)) return;
+    // Text in disabled controls, and the labels of disabled controls, is exempt
+    // from WCAG 1.4.3 (inactive user interface components).
+    const label = el.closest('label');
+    if (el.closest(':disabled, [aria-disabled="true"]') || (label && label.control && label.control.disabled) || !visible(el)) return;
     const cs = getComputedStyle(el);
     const bg = backdrop(el);
     const fgRaw = parse(color);

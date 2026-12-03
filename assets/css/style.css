@@ -342,6 +342,35 @@ input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 6px; }
 input[type="color"]::-moz-color-swatch { border: 0; border-radius: 6px; }
 .color-input:focus-within { border-color: var(--focus); }
 .eye-color { display: grid; gap: 8px; }
+
+/* Logo */
+.logo { display: grid; gap: 8px; }
+.logo > legend { padding: 0; margin-bottom: 6px; }
+.optional { color: var(--muted); font-weight: 450; }
+.logo-drop {
+  display: grid; justify-items: center; gap: 8px;
+  padding: 14px;
+  text-align: center;
+  background: var(--surface-2);
+  border: 2px dashed var(--field-border);
+  border-radius: var(--radius-sm);
+}
+.logo-drop.dragging { border-color: var(--text); background: var(--msg-bg); }
+.logo-drop .field-help { min-height: 0; }
+.logo-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.logo-actions .btn { padding: 7px 12px; font-size: .875rem; }
+/* The logo is shown as an image (never inserted as SVG), on the checkerboard. */
+.logo-thumb {
+  width: 64px; height: 64px; object-fit: contain;
+  border: 1px solid var(--border); border-radius: 8px;
+  background-color: var(--checker-light);
+  background-image: conic-gradient(var(--checker-dark) 25%, transparent 0 50%, var(--checker-dark) 0 75%, transparent 0);
+  background-size: 12px 12px;
+}
+.logo-options { display: grid; gap: 14px; }
+.segmented input:disabled + label { opacity: .45; cursor: not-allowed; }
+.scan-fix { justify-self: center; padding: 7px 12px; font-size: .875rem; }
+.history-note { display: block; font-size: .75rem; color: var(--muted); }
 /* A transparent code is shown on a checkerboard, so it's clear nothing is behind it. */
 .preview-frame.transparent canvas,
 .history-item img {
@@ -386,6 +415,8 @@ input[type="range"]:focus-visible { outline-offset: 4px; border-radius: 6px; }
   border-radius: 12px;
 }
 .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+/* Hidden, but Firefox still gives a disabled radio a tinted system background. */
+.segmented input:disabled { appearance: none; background: none; }
 .segmented label {
   flex: 1 1 0; min-width: max-content;
   text-align: center; padding: 6px 8px;

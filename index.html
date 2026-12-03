@@ -44,13 +44,14 @@
       6. render.js          → Render       (canvas drawing and SVG)
       7. scan.js            → Scan         (reads QR codes and runs the scan check; uses jsQR)
       8. contrast.js        → Contrast     (color contrast checks, pure)
-      9. storage.js         → Store        (safe localStorage, history; uses QrTypes)
-     10. theme.js           → Theme        (theme switching; uses Store)
-     11. card.js            → WifiCard     (WiFi card sizes, layout and print checks, pure)
-     12. print.js           → PrintCard    (Print WiFi card dialog and printing; uses WifiCard, Render, Scan)
-     13. camera.js          → Camera       (starts and stops the camera for Read mode)
-     14. read.js            → Reader       (Create / Read switch and Read mode; uses QrParse, Scan, Store, Camera)
-     15. app.js             →              (page UI; uses all of the above)
+      9. logo.js            → Logo         (logo file types and SVG cleaning, pure)
+     10. storage.js         → Store        (safe localStorage, history; uses QrTypes)
+     11. theme.js           → Theme        (theme switching; uses Store)
+     12. card.js            → WifiCard     (WiFi card sizes, layout and print checks, pure)
+     13. print.js           → PrintCard    (Print WiFi card dialog and printing; uses WifiCard, Render, Scan)
+     14. camera.js          → Camera       (starts and stops the camera for Read mode)
+     15. read.js            → Reader       (Create / Read switch and Read mode; uses QrParse, Scan, Store, Camera)
+     16. app.js             →              (page UI; uses all of the above)
   -->
   <script src="assets/vendor/qrcode-generator/qrcode.js" defer></script>
   <script src="assets/js/jsqr-capture.js" defer></script>
@@ -60,6 +61,7 @@
   <script src="assets/js/render.js" defer></script>
   <script src="assets/js/scan.js" defer></script>
   <script src="assets/js/contrast.js" defer></script>
+  <script src="assets/js/logo.js" defer></script>
   <script src="assets/js/storage.js" defer></script>
   <script src="assets/js/theme.js" defer></script>
   <script src="assets/js/card.js" defer></script>
@@ -506,6 +508,40 @@
             <p id="quietHelp" class="field-help">The blank border around the code (its quiet zone).</p>
             <p id="quietWarning" class="message" data-kind="warn" role="status" aria-live="polite"></p>
           </div>
+
+          <!-- Logo: kept only in this tab, never saved. SVG logos are cleaned (logo.js) and drawn as images. -->
+          <fieldset class="field logo">
+            <legend>Logo <span class="optional">(optional)</span></legend>
+            <div id="logoDrop" class="logo-drop">
+              <img id="logoThumb" class="logo-thumb" alt="" hidden>
+              <p id="logoHint" class="field-help">PNG, JPG, WebP or SVG. Drop or paste it here.</p>
+              <div class="logo-actions">
+                <button id="logoChoose" type="button" class="btn">Add logo</button>
+                <button id="logoRemove" type="button" class="btn" hidden>Remove logo</button>
+              </div>
+              <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" hidden>
+            </div>
+            <p id="logoMessage" class="message" role="status" aria-live="polite"></p>
+            <div id="logoOptions" class="logo-options" hidden>
+              <div class="field">
+                <div class="label-row">
+                  <label for="logoSize">Logo size</label>
+                  <output id="logoSizeOutput" for="logoSize" class="mono">20%</output>
+                </div>
+                <input id="logoSize" type="range" min="10" max="25" step="0.5" value="20" aria-describedby="logoSizeHelp">
+                <p id="logoSizeHelp" class="field-help"></p>
+              </div>
+              <fieldset class="field choice">
+                <legend>Background behind the logo</legend>
+                <div class="segmented">
+                  <input type="radio" name="logoPad" id="logoPad-none" value="none"><label for="logoPad-none">None</label>
+                  <input type="radio" name="logoPad" id="logoPad-square" value="square" checked><label for="logoPad-square">Square</label>
+                  <input type="radio" name="logoPad" id="logoPad-rounded" value="rounded"><label for="logoPad-rounded">Rounded</label>
+                  <input type="radio" name="logoPad" id="logoPad-circle" value="circle"><label for="logoPad-circle">Circle</label>
+                </div>
+              </fieldset>
+            </div>
+          </fieldset>
         </fieldset>
       </form>
     </section>
@@ -523,6 +559,7 @@
       <p id="sizeNote" class="size-note"></p>
       <!-- Scan check: the drawn code read back by a QR reader. Advice only; it never blocks a download. -->
       <p id="scanCheck" class="message scan-check" role="status" aria-live="polite"></p>
+      <button id="scanFix" type="button" class="btn scan-fix" hidden></button>
 
       <div id="capacity" class="capacity" hidden>
         <div class="meter" aria-hidden="true"><span id="capacityBar" class="meter-bar"></span></div>
