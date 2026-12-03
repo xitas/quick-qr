@@ -111,3 +111,15 @@ describe('the password key', () => {
     assert.equal(WifiCard.securityLabel('nopass'), 'None (open network)');
   });
 });
+
+describe('the card’s look', () => {
+  test('keeps the shapes, prints black on white with the standard margin, and drops everything else', () => {
+    const style = {
+      fg: '#1a3d7c', bg: '#fdf6e3', modules: 'dots', eyeFrame: 'circle', eyeBall: 'dot', eyeColor: '#aa3300',
+      gradient: { type: 'linear', to: '#ff0000', angle: 30 }, transparent: true, quiet: 1,
+      logo: { href: 'data:image/png;base64,AA==', width: 1, height: 1 },
+    };
+    assert.deepEqual(WifiCard.cardStyle(style), { fg: '#000000', bg: '#ffffff', quiet: 4, modules: 'dots', eyeFrame: 'circle', eyeBall: 'dot' });
+    assert.deepEqual(WifiCard.cardStyle(undefined), { fg: '#000000', bg: '#ffffff', quiet: 4, modules: undefined, eyeFrame: undefined, eyeBall: undefined });
+  });
+});

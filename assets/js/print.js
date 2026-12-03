@@ -3,7 +3,9 @@
    Print WiFi card: a dialog with the card options and a preview, a scan check
    of the code at its real printed size, and printing with @media print and
    the browser's own Print dialog (which can also save as PDF).
-   The card is always black on white, whatever the chosen colors or theme.
+   The card is always black on white, whatever the chosen colors or theme. It
+   keeps the code's module and corner shapes, and its logo only if the code
+   still scans with it at the printed size.
    It is built only to print, then removed: it is never saved anywhere.
    Network names and passwords are untrusted: they only go in with textContent.
    Depends on: WifiCard, Render, Scan
@@ -17,7 +19,7 @@ var PrintCard = (() => {
   const $ = (sel) => document.querySelector(sel);
   let els = null;
   let getWifi = () => null;
-  let current = null;            // { wifi, qr, fontMm } while the dialog is open
+  let current = null;            // { wifi, qr, look, logo, fontMm } while the dialog is open
   const MIN_FONT_MM = 1.8;       // text never gets smaller than this on a card
 
   const el = (tag, className, text) => {
@@ -28,7 +30,7 @@ var PrintCard = (() => {
   };
 
   // One card. Sizes are in millimetres so it prints at its real size.
-  function buildCard(wifi, qr, opts, lay) {
+  function buildCard(wifi, qr, opts, lay, look) {
     const card = el('div', `wifi-card size-${lay.size}`);
     card.style.width = `${lay.cardW}mm`;
     card.style.height = `${lay.cardH}mm`;
@@ -39,7 +41,7 @@ var PrintCard = (() => {
     const img = el('img');
     img.alt = 'QR code to join the WiFi network';
     // Vector, black on white, so it prints sharp at any size.
-    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Render.buildSvg(qr, 512, '#000000', '#ffffff'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(Render.buildSvg(qr, 512, look));
     code.append(img);
 
     const text = el('div', 'wifi-card-text');
@@ -83,16 +85,28 @@ var PrintCard = (() => {
   }
 
   // Draw the code at its printed size and read it back like a phone would.
-  function checkPrintedSize(lay) {
+  function scansAt(lay, look) {
     const { qr, wifi } = current;
-    const count = qr.getModuleCount();
     const px = Math.round((lay.qrMm / 25.4) * CHECK_DPI);
     const canvas = document.createElement('canvas');
-    const box = Render.drawToCanvas(canvas, qr, px, '#000000', '#ffffff');
+    const box = Render.drawToCanvas(canvas, qr, px, look);
     const verdict = Scan.check(canvas.getContext('2d').getImageData(0, 0, px, px), {
       payload: wifi.payload, tooSmall: box.module < Render.MIN_SCAN_MODULE,
     });
-    return WifiCard.sizeAdvice(lay.qrMm, count, verdict.status === 'ok');
+    return verdict.status === 'ok';
+  }
+
+  // The look for this card size: with the logo if the code still scans with
+  // it when printed, otherwise without. Returns { look, advice, logoLeftOff }.
+  function checkPrintedSize(lay) {
+    const count = current.qr.getModuleCount();
+    const plain = current.look;
+    if (current.logo) {
+      const withLogo = { ...plain, logo: current.logo };
+      if (scansAt(lay, withLogo)) return { look: withLogo, advice: WifiCard.sizeAdvice(lay.qrMm, count, true), logoLeftOff: false };
+      return { look: plain, advice: WifiCard.sizeAdvice(lay.qrMm, count, scansAt(lay, plain)), logoLeftOff: true };
+    }
+    return { look: plain, advice: WifiCard.sizeAdvice(lay.qrMm, count, scansAt(lay, plain)), logoLeftOff: false };
   }
 
   function update() {
@@ -109,8 +123,12 @@ var PrintCard = (() => {
         ? `${single.tileCount} cards fit on one ${WifiCard.PAPERS[opts.paper].label} sheet${opts.several ? ', with cut lines between them' : ''}.`
         : 'Only one card of this size fits on a sheet.';
 
+    // Which look prints: checked first, because the logo may have to be left off.
+    const { look, advice, logoLeftOff } = checkPrintedSize(lay);
+    current.printLook = look;
+
     // The preview shows one card, scaled to fit the dialog.
-    const card = buildCard(current.wifi, current.qr, opts, lay);
+    const card = buildCard(current.wifi, current.qr, opts, lay, look);
     const avail = Math.max(120, els.previewWrap.clientWidth - 2);
     const scale = Math.min(1, avail / (lay.cardW * PX_PER_MM), 420 / (lay.cardH * PX_PER_MM));
     card.style.transform = `scale(${scale})`;
@@ -120,15 +138,22 @@ var PrintCard = (() => {
     els.preview.style.width = `${lay.cardW * PX_PER_MM * scale}px`;
     els.preview.style.height = `${lay.cardH * PX_PER_MM * scale}px`;
 
-    const advice = checkPrintedSize(lay);
-    els.check.textContent = advice.message;
-    els.check.dataset.kind = advice.ok ? 'ok' : 'warn';
+    els.check.textContent = advice.message + (logoLeftOff
+      ? ' The logo is left off this card: at this size the code doesn’t scan with it.'
+      : '');
+    els.check.dataset.kind = advice.ok && !logoLeftOff ? 'ok' : 'warn';
   }
 
   function open() {
     const wifi = getWifi();
     if (!wifi) return;
-    current = { wifi, qr: Render.createQr(wifi.payload, wifi.ecl || 'M') };
+    const style = Render.normalizeStyle(wifi.style);
+    current = {
+      wifi,
+      qr: Render.createQr(wifi.payload, wifi.ecl || 'M'),
+      look: WifiCard.cardStyle(style),
+      logo: style.logo,
+    };
     els.dialog.showModal();
     update();
   }
@@ -150,7 +175,7 @@ var PrintCard = (() => {
       sheet.style.gridAutoRows = `${lay.cardH}mm`;
     }
     for (let i = 0; i < lay.perPage; i++) {
-      const card = buildCard(current.wifi, current.qr, opts, lay);
+      const card = buildCard(current.wifi, current.qr, opts, lay, current.printLook);
       if (lay.several) card.classList.add('cut');
       if (current.fontMm) card.style.fontSize = `${current.fontMm}mm`;
       sheet.append(card);

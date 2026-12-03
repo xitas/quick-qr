@@ -101,7 +101,18 @@ var WifiCard = (() => {
     return 'WPA / WPA2 / WPA3';
   }
 
-  return { SIZES, PAPERS, SHEET_MARGIN, MIN_MODULE_MM, defaultPaper, layout, moduleMm, sizeAdvice, confusables, securityLabel };
+  // The card's look: the code's module and corner shapes, but always black on
+  // white with the standard margin. No gradient, corner color or transparency,
+  // and the logo only if the print check says it still scans (print.js).
+  function cardStyle(style) {
+    const s = style || {};
+    return {
+      fg: '#000000', bg: '#ffffff', quiet: 4,
+      modules: s.modules, eyeFrame: s.eyeFrame, eyeBall: s.eyeBall,
+    };
+  }
+
+  return { SIZES, PAPERS, SHEET_MARGIN, MIN_MODULE_MM, defaultPaper, layout, moduleMm, sizeAdvice, confusables, securityLabel, cardStyle };
 })();
 
 // Lets Node tests require() this file; ignored in the browser.

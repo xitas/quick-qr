@@ -165,3 +165,72 @@ test.describe('printing', () => {
     await expect(page.locator('#cardPreview')).toBeEmpty();
   });
 });
+
+test.describe('styled codes on the card', () => {
+  const setValue = (page, sel, v) => page.locator(sel).evaluate((el, val) => { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+  const logoPng = async (page) => Buffer.from(await page.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 60;
+    const x = c.getContext('2d');
+    x.fillStyle = '#333333';
+    x.fillRect(0, 0, 60, 60);
+    return c.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+
+  test('the card keeps the module and corner shapes, always black on white, with no gradient', async ({ page }) => {
+    await openApp(page);
+    await page.locator('#tab-wifi').click();
+    await page.locator('#wifi-ssid').fill(SSID);
+    await page.locator('#wifi-password').fill(PASSWORD);
+    await page.locator('label[for="modules-dots"]').click();
+    await page.locator('label[for="eyeFrame-circle"]').click();
+    await page.locator('label[for="eyeBall-dot"]').click();
+    await page.locator('label[for="fill-radial"]').click();
+    await page.getByRole('checkbox', { name: 'Separate color for the corners' }).check();
+    await setValue(page, '#eyeColor', '#555555');
+    await setValue(page, '#fgColor', '#1a3d7c');
+    await page.waitForTimeout(400);
+    await page.evaluate(() => { window.print = () => {}; });
+    await page.getByRole('button', { name: 'Print WiFi card' }).click();
+    const img = page.locator('#cardPreview .wifi-card img');
+    const svg = decodeURIComponent((await img.getAttribute('src')).split(',')[1]);
+    expect(svg).not.toMatch(/Gradient|#1a3d7c|#555555/);
+    expect([...svg.matchAll(/fill="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(['#000000', '#ffffff']);
+    expect(svg).toMatch(/a\.42\.42 0 1 1/); // the dots are still dots
+    expect(await decodeCardCode(img)).toEqual({ jsqr: PAYLOAD, zxing: PAYLOAD });
+    await expect(page.locator('#cardCheck')).toHaveAttribute('data-kind', 'ok');
+  });
+
+  test('the logo is printed where the code still scans with it, and left off (with a note) where it doesn’t', async ({ page }) => {
+    await openApp(page);
+    await page.locator('#tab-wifi').click();
+    await page.locator('#wifi-ssid').fill(SSID);
+    await page.locator('#wifi-password').fill(PASSWORD);
+    await page.locator('#logoFile').setInputFiles({ name: 'l.png', mimeType: 'image/png', buffer: await logoPng(page) });
+    await expect(page.locator('#logoOptions')).toBeVisible();
+    await page.evaluate(() => { window.print = () => {}; });
+    await page.getByRole('button', { name: 'Print WiFi card' }).click();
+    await page.locator('#cardSize').selectOption('page');
+    const img = page.locator('#cardPreview .wifi-card img');
+    await expect(page.locator('#cardCheck')).not.toContainText('logo');
+    expect(decodeURIComponent((await img.getAttribute('src')).split(',')[1])).toContain('<image ');
+    expect(await decodeCardCode(img)).toEqual({ jsqr: PAYLOAD, zxing: PAYLOAD });
+    await page.keyboard.press('Escape');
+
+    // Where the code doesn't scan with the logo, the card leaves it off. The
+    // check is made to fail for drawings with a logo (real scanning is checked
+    // above), so this tests the decision itself.
+    await page.evaluate(() => {
+      const draw = Render.drawToCanvas;
+      const check = Scan.check;
+      let lastHadLogo = false;
+      Render.drawToCanvas = (canvas, qr, size, style, bg) => { lastHadLogo = !!(style && style.logo); return draw(canvas, qr, size, style, bg); };
+      Scan.check = (img, ctx) => (lastHadLogo ? { status: 'unreadable', reason: null, message: '' } : check(img, ctx));
+    });
+    await page.getByRole('button', { name: 'Print WiFi card' }).click();
+    await page.locator('#cardSize').selectOption('business');
+    await expect(page.locator('#cardCheck')).toContainText('The logo is left off this card: at this size the code doesn’t scan with it.');
+    await expect(page.locator('#cardCheck')).toHaveAttribute('data-kind', 'warn');
+    expect(decodeURIComponent((await img.getAttribute('src')).split(',')[1])).not.toContain('<image ');
+  });
+});
