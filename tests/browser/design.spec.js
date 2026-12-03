@@ -112,7 +112,7 @@ async function readGenerated(page, payload) {
 // Every color the interface paints, except the QR code and the color swatches,
 // which show the user's own colors.
 function collectColors() {
-  const skip = (el) => el.closest('#qrCanvas, #readPreview, .history-item img, .logo-thumb, input[type="color"]');
+  const skip = (el) => el.closest('#qrCanvas, #readPreview, .history-item img, .logo-thumb, .preset img, input[type="color"]');
   const props = ['color', 'background-color', 'border-top-color', 'border-right-color', 'border-bottom-color',
     'border-left-color', 'outline-color', 'text-decoration-color', 'fill', 'stroke', 'accent-color', 'caret-color',
     'box-shadow', 'column-rule-color'];

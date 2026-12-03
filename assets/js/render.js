@@ -389,6 +389,25 @@ var Render = (() => {
     return [ring, center];
   }
 
+  // Preset styles, applied in one click. All are monochrome-friendly, use a
+  // frame and center that match, and scan (tests/unit/presets.test.js and the
+  // scan matrix). Each one sets every look setting, so applying one is the
+  // same however the code looked before; a logo stays as it is.
+  const PRESETS = Object.freeze([
+    { id: 'classic', name: 'Classic', style: { fg: '#000000', bg: '#ffffff' } },
+    { id: 'soft', name: 'Soft', style: { fg: '#2b2b2b', bg: '#ffffff', modules: 'rounded', eyeFrame: 'rounded', eyeBall: 'rounded' } },
+    { id: 'dots', name: 'Dots', style: { fg: '#1f1f1f', bg: '#ffffff', modules: 'dots', eyeFrame: 'circle', eyeBall: 'dot' } },
+    { id: 'bold-eyes', name: 'Bold eyes', style: { fg: '#4a4a4a', bg: '#ffffff', modules: 'dots', eyeFrame: 'square', eyeBall: 'square', eyeColor: '#000000' } },
+    { id: 'gradient', name: 'Gradient', style: { fg: '#000000', bg: '#ffffff', modules: 'connected', eyeFrame: 'rounded', eyeBall: 'circle', gradient: { type: 'linear', to: '#5c5c5c', angle: 45 } } },
+  ].map((p) => Object.freeze({ ...p, style: Object.freeze(normalizeStyle(p.style)) })));
+
+  // The preset a style matches (everything but the logo), or null.
+  function presetOf(styleInput) {
+    const { logo, ...s } = normalizeStyle(styleInput);
+    const key = JSON.stringify(s);
+    return PRESETS.find((p) => { const { logo: _l, ...ps } = p.style; return JSON.stringify(ps) === key; }) || null;
+  }
+
   // Centers that scan reliably inside each frame (measured by the scan matrix
   // in tests/slow). Scanners find the corners by a 1:1:3:1:1 run of dark and
   // light across, down and diagonally; matching shapes keep that ratio in every
@@ -659,7 +678,7 @@ var Render = (() => {
   return {
     QUIET_ZONE, MAX_QUIET, MIN_SCAN_MODULE, MODULE_SHAPES, EYE_FRAMES, EYE_BALLS, LOGO_PADS, MIN_LOGO, MAX_LOGO, DEFAULT_LOGO, LOGO_LIMITS, FINDER, ALIGNMENT, TIMING, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY, DEFAULT_STYLE,
     setupLibrary, createQr, utf8Length, versionOf, capacity, tooMuchDataMessage,
-    normalizeStyle, styleDiff, maxLogoSize, logoPlacement, eyeWarning, EYE_MATCHES, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
+    PRESETS, presetOf, normalizeStyle, styleDiff, maxLogoSize, logoPlacement, eyeWarning, EYE_MATCHES, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
   };
 })();
 

@@ -343,6 +343,21 @@ input[type="color"]::-moz-color-swatch { border: 0; border-radius: 6px; }
 .color-input:focus-within { border-color: var(--focus); }
 .eye-color { display: grid; gap: 8px; }
 
+/* Presets: a row of small examples, applied in one click */
+.field-label { font-weight: 550; font-size: .9rem; }
+.presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr)); gap: 8px; }
+.preset {
+  display: grid; justify-items: center; gap: 4px;
+  padding: 6px 4px;
+  font: inherit; font-size: .8rem; font-weight: 550; color: var(--text);
+  background: var(--surface); cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.preset:hover { border-color: var(--muted); }
+.preset[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.preset:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.preset img { width: 44px; height: 44px; border-radius: 4px; }
+
 /* Logo */
 .logo { display: grid; gap: 8px; }
 .logo > legend { padding: 0; margin-bottom: 6px; }

@@ -267,3 +267,54 @@ test.describe('colors and margin', () => {
     await expect(page.locator('#quietRange')).toHaveValue('8');
   });
 });
+
+test.describe('presets', () => {
+  test('one click applies each preset, marks it, and the code scans', async ({ page }) => {
+    test.slow(); // five presets, each checked by the page and decoded with two readers
+    await openApp(page);
+    await fillSample(page, 'wifi');
+    const payload = SAMPLES.wifi.payload;
+    const presets = page.locator('#presets .preset');
+    await expect(presets).toHaveCount(5);
+    await expect(page.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true');
+    for (const [name, checks] of [
+      ['Soft', ['#modules-rounded', '#eyeFrame-rounded', '#eyeBall-rounded']],
+      ['Dots', ['#modules-dots', '#eyeFrame-circle', '#eyeBall-dot']],
+      ['Bold eyes', ['#modules-dots', '#eyeFrame-square', '#eyeColorOn']],
+      ['Gradient', ['#modules-connected', '#fill-linear', '#eyeBall-circle']],
+      ['Classic', ['#modules-square', '#fill-solid', '#eyeFrame-square']],
+    ]) {
+      await page.getByRole('button', { name }).click();
+      await expect(page.locator('#actionStatus')).toHaveText(`Style “${name}” applied`);
+      for (const sel of checks) await expect(page.locator(sel)).toBeChecked();
+      await expect(page.locator('#presets [aria-pressed="true"]')).toHaveCount(1);
+      await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#eyeWarning')).toBeEmpty();
+      await expect(page.locator('#contrastWarning')).toBeEmpty();
+      await scanCheckSettled(page);
+      await expect(page.locator('#scanCheck')).toHaveText('Scans correctly');
+      expect(await decodeCanvas(page), name).toEqual({ jsqr: payload, zxing: payload });
+    }
+  });
+
+  test('changing a setting unmarks the preset; presets work from the keyboard; a logo stays', async ({ page }) => {
+    await openApp(page);
+    await fillSample(page, 'text');
+    await page.getByRole('button', { name: 'Soft' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('button', { name: 'Soft' })).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('label[for="modules-square"]').click();
+    await expect(page.locator('#presets [aria-pressed="true"]')).toHaveCount(0);
+
+    const png = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 40;
+      c.getContext('2d').fillRect(0, 0, 40, 40);
+      return c.toDataURL('image/png').split(',')[1];
+    });
+    await page.locator('#logoFile').setInputFiles({ name: 'l.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await page.getByRole('button', { name: 'Dots' }).click();
+    await expect(page.locator('#logoOptions')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Dots' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});

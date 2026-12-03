@@ -101,6 +101,7 @@
     logoSizeOutput: $('#logoSizeOutput'),
     logoSizeHelp: $('#logoSizeHelp'),
     scanFix: $('#scanFix'),
+    presets: $('#presets'),
     eclL: $('#ecl-L'),
   };
 
@@ -418,6 +419,52 @@
     return look;
   }
 
+  /* ------------------------------------------------------------
+   * Presets: a row of small examples. Each sets the whole look (colors,
+   * shapes, gradient, margin) in one click; the logo stays as it is.
+   * ------------------------------------------------------------ */
+  const PRESET_THUMB = 88; // drawn at this size, shown at 44 px
+
+  function buildPresets() {
+    const sample = Render.createQr('https://example.com', 'M');
+    els.presets.replaceChildren(...Render.PRESETS.map((preset) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'preset';
+      btn.dataset.preset = preset.id;
+      btn.setAttribute('aria-pressed', 'false');
+      const canvas = document.createElement('canvas');
+      Render.drawToCanvas(canvas, sample, PRESET_THUMB, { ...preset.style, quiet: 1 });
+      const img = document.createElement('img');
+      img.src = canvas.toDataURL('image/png');
+      img.alt = '';
+      const name = document.createElement('span');
+      name.textContent = preset.name;
+      btn.append(img, name);
+      btn.addEventListener('click', () => applyPreset(preset));
+      return btn;
+    }));
+  }
+
+  function applyPreset(preset) {
+    const { fg, bg, logo: _logo, ...look } = preset.style;
+    state.look = { ...look };
+    writeLook(look);
+    els.fg.value = fg;
+    els.bg.value = bg;
+    readCustomization();
+    render();
+    announce(`Style “${preset.name}” applied`);
+  }
+
+  // Mark the preset the current look matches, if any.
+  function syncPresets() {
+    const match = Render.presetOf(currentStyle());
+    els.presets.querySelectorAll('.preset').forEach((btn) => {
+      btn.setAttribute('aria-pressed', String(!!match && btn.dataset.preset === match.id));
+    });
+  }
+
   function writeLook(look) {
     for (const name of STYLE_RADIOS) radiosNamed(name).forEach((r) => { r.checked = r.value === look[name]; });
     els.eyeColorOn.checked = !!look.eyeColor;
@@ -453,6 +500,7 @@
       ? `Some scanners need a margin of ${Render.QUIET_ZONE} modules to find the code. With less, they may not read it.`
       : '');
     els.previewFrame.classList.toggle('transparent', style.transparent);
+    syncPresets();
   }
 
   // Only change a message when it changes, so screen readers announce it once.
@@ -910,6 +958,7 @@
     setActionsEnabled(false);
   }
 
+  if (libReady) buildPresets();
   Theme.init(els.themeSwitch);
   Reader.init({ onCreateFrom: createFrom });
   // The WiFi card uses the code as it is now (password included: the card is
@@ -917,7 +966,7 @@
   PrintCard.init({
     button: els.printCard,
     getWifi: () => (state.type === 'wifi' && state.current
-      ? { fields: state.current.fields, payload: state.current.payload, ecl: state.ecl }
+      ? { fields: state.current.fields, payload: state.current.payload, ecl: state.ecl, style: state.current.style }
       : null),
   });
 
