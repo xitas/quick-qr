@@ -45,13 +45,14 @@
       7. scan.js            → Scan         (reads QR codes and runs the scan check; uses jsQR)
       8. contrast.js        → Contrast     (color contrast checks, pure)
       9. logo.js            → Logo         (logo file types and SVG cleaning, pure)
-     10. storage.js         → Store        (safe localStorage, history; uses QrTypes)
-     11. theme.js           → Theme        (theme switching; uses Store)
-     12. card.js            → WifiCard     (WiFi card sizes, layout and print checks, pure)
-     13. print.js           → PrintCard    (Print WiFi card dialog and printing; uses WifiCard, Render, Scan)
-     14. camera.js          → Camera       (starts and stops the camera for Read mode)
-     15. read.js            → Reader       (Create / Read switch and Read mode; uses QrParse, Scan, Store, Camera)
-     16. app.js             →              (page UI; uses all of the above)
+     10. export.js          → Exporter     (print sizes, PNG resolution, PDF, ZIP, file names, pure)
+     11. storage.js         → Store        (safe localStorage, history; uses QrTypes)
+     12. theme.js           → Theme        (theme switching; uses Store)
+     13. card.js            → WifiCard     (WiFi card sizes, layout and print checks, pure)
+     14. print.js           → PrintCard    (Print WiFi card dialog and printing; uses WifiCard, Render, Scan)
+     15. camera.js          → Camera       (starts and stops the camera for Read mode)
+     16. read.js            → Reader       (Create / Read switch and Read mode; uses QrParse, Scan, Store, Camera)
+     17. app.js             →              (page UI; uses all of the above)
   -->
   <script src="assets/vendor/qrcode-generator/qrcode.js" defer></script>
   <script src="assets/js/jsqr-capture.js" defer></script>
@@ -62,6 +63,7 @@
   <script src="assets/js/scan.js" defer></script>
   <script src="assets/js/contrast.js" defer></script>
   <script src="assets/js/logo.js" defer></script>
+  <script src="assets/js/export.js" defer></script>
   <script src="assets/js/storage.js" defer></script>
   <script src="assets/js/theme.js" defer></script>
   <script src="assets/js/card.js" defer></script>
@@ -152,6 +154,9 @@
     </section>
 
     <!-- Left column: type tabs, inputs, appearance -->
+    <!-- The two Create columns. Their own grid keeps the sticky preview from
+         sliding over the history below. -->
+    <div class="create-columns create-only">
     <section class="form-col create-only" aria-labelledby="formHeading">
       <h1 id="formHeading">Create a QR code</h1>
 
@@ -577,13 +582,56 @@
         <button id="densityFix" type="button" class="btn" hidden></button>
       </div>
 
-      <div class="actions">
-        <button id="downloadPng" type="button" class="btn primary" disabled>Download PNG</button>
-        <button id="downloadSvg" type="button" class="btn" disabled>Download SVG</button>
-        <button id="copyImage" type="button" class="btn" disabled>Copy image</button>
-      </div>
-      <p id="actionStatus" class="action-status" role="status" aria-live="polite"></p>
+      <!-- Export: file name, size (pixels, or a print size at a resolution), and the formats. -->
+      <section class="export" aria-labelledby="exportHeading">
+        <h3 id="exportHeading" class="export-title">Export</h3>
+        <div class="field">
+          <label for="fileName">File name</label>
+          <input id="fileName" type="text" maxlength="80" spellcheck="false" autocomplete="off" aria-describedby="fileNameHelp">
+          <p id="fileNameHelp" class="field-help">The extension is added for each format.</p>
+        </div>
+        <fieldset class="field choice">
+          <legend>Size</legend>
+          <div class="segmented">
+            <input type="radio" name="exportSize" id="exportSize-pixels" value="pixels" checked><label for="exportSize-pixels">Pixels</label>
+            <input type="radio" name="exportSize" id="exportSize-print" value="print"><label for="exportSize-print">Print size</label>
+          </div>
+        </fieldset>
+        <div id="printSizeFields" class="print-size" hidden>
+          <div class="field">
+            <label for="printSize">Width</label>
+            <input id="printSize" type="number" min="0.5" max="100" step="0.1" value="5" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="printUnit">Unit</label>
+            <select id="printUnit"><option value="cm">cm</option><option value="in">inches</option></select>
+          </div>
+          <div class="field">
+            <label for="printDpi">Resolution</label>
+            <select id="printDpi"><option value="150">150 DPI</option><option value="300" selected>300 DPI</option><option value="600">600 DPI</option></select>
+          </div>
+        </div>
+        <p id="exportSizeNote" class="field-help" aria-live="polite"></p>
+        <p id="exportWarning" class="message" data-kind="warn" role="status" aria-live="polite"></p>
+        <div class="field">
+          <label for="pdfCaption">Caption under the code <span class="optional">(PDF, optional)</span></label>
+          <input id="pdfCaption" type="text" maxlength="120" autocomplete="off">
+        </div>
+        <div class="export-buttons" role="group" aria-label="Download as">
+          <button id="downloadPng" type="button" class="btn primary" aria-label="Download PNG" disabled>PNG</button>
+          <button id="downloadJpeg" type="button" class="btn" aria-label="Download JPEG" disabled>JPEG</button>
+          <button id="downloadWebp" type="button" class="btn" aria-label="Download WebP" disabled>WebP</button>
+          <button id="downloadSvg" type="button" class="btn" aria-label="Download SVG" disabled>SVG</button>
+          <button id="downloadPdf" type="button" class="btn" aria-label="Download PDF" disabled>PDF</button>
+        </div>
+        <div class="actions">
+          <button id="copyImage" type="button" class="btn" disabled>Copy image</button>
+          <button id="copySvg" type="button" class="btn" disabled>Copy SVG code</button>
+        </div>
+        <p id="actionStatus" class="action-status" role="status" aria-live="polite"></p>
+      </section>
     </section>
+    </div>
 
     <!-- Full width: recent history -->
     <section class="history create-only" aria-labelledby="historyHeading">

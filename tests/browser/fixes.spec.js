@@ -309,12 +309,13 @@ test.describe('other fixes', () => {
     await expect(page.locator('#formMessage')).toHaveText('That’s too much data for one QR code. Shorten it, or choose a lower error-correction level.');
   });
 
-  test('download file names use local time (fixed bug 12)', async ({ browser }) => {
+  test('with the file name box empty, download names use a local time stamp (fixed bug 12)', async ({ browser }) => {
     const context = await browser.newContext({ timezoneId: 'Asia/Karachi' }); // UTC+5
     const page = await context.newPage();
     await page.clock.setFixedTime(new Date('2026-01-15T22:30:00Z'));
     await openApp(page);
     await fillSample(page, 'text');
+    await page.locator('#fileName').fill('');
     const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#downloadPng').click()]);
     expect(dl.suggestedFilename()).toBe('qr-text-2026-01-16-03-30-00.png');
     await context.close();

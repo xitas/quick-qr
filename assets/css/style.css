@@ -189,9 +189,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
     gap: 36px;
   }
   .history { grid-column: 1 / -1; }
+  .create-columns { grid-column: 1 / -1; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 36px; }
+  /* Sticky within .create-columns only, so it stops above the history. */
   .preview-col { position: sticky; top: 24px; align-self: start; }
 }
 
+.create-columns { display: grid; gap: 28px; min-width: 0; }
 .form-col { display: grid; gap: 18px; min-width: 0; }
 
 /* ---------- Tabs ----------
@@ -247,7 +250,7 @@ label, legend { font-weight: 550; font-size: .9rem; }
 .field-help { margin: 0; font-size: .85rem; color: var(--muted); min-height: 1.3em; }
 
 input[type="text"], input[type="tel"], input[type="email"], input[type="password"], input[type="url"],
-input[type="date"], input[type="time"], select, textarea {
+input[type="date"], input[type="time"], input[type="number"], select, textarea {
   width: 100%;
   padding: 10px 12px;
   background: var(--surface);
@@ -521,6 +524,20 @@ input[type="range"]:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .actions .primary { grid-column: 1 / -1; }
+
+/* Export panel */
+.export {
+  display: grid; gap: 12px;
+  padding: 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.export-title { margin: 0; font-size: .95rem; }
+.export .field-help { min-height: 0; }
+.print-size { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 8px; }
+.export-buttons { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.2rem, 1fr)); gap: 8px; }
+.export-buttons .btn { padding-left: 6px; padding-right: 6px; }
 
 .btn {
   padding: 11px 14px;

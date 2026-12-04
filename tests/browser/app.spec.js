@@ -69,7 +69,8 @@ for (const mode of ['file', 'http']) {
         saveDownload(page, '#downloadPng', pngPath),
         expect(page.locator('#actionStatus')).toHaveText('PNG downloaded'),
       ]);
-      expect(png.suggestedFilename()).toMatch(/^qr-wifi-\d{4}-\d\d-\d\d-\d\d-\d\d-\d\d\.png$/);
+      // Named after the content: the network's name, cleaned for file names.
+      expect(png.suggestedFilename()).toBe('qr-wifi-Cafe;Net.png');
       expect(await decodePngFile(pngPath)).toEqual({ jsqr: payload, zxing: payload });
 
       const svgPath = testInfo.outputPath('code.svg');

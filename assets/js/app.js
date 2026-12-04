@@ -62,6 +62,18 @@
     densityFix: $('#densityFix'),
     btnPng: $('#downloadPng'),
     btnSvg: $('#downloadSvg'),
+    btnJpeg: $('#downloadJpeg'),
+    btnWebp: $('#downloadWebp'),
+    btnPdf: $('#downloadPdf'),
+    btnCopySvg: $('#copySvg'),
+    fileName: $('#fileName'),
+    printSizeFields: $('#printSizeFields'),
+    printSize: $('#printSize'),
+    printUnit: $('#printUnit'),
+    printDpi: $('#printDpi'),
+    exportSizeNote: $('#exportSizeNote'),
+    exportWarning: $('#exportWarning'),
+    pdfCaption: $('#pdfCaption'),
     btnCopy: $('#copyImage'),
     status: $('#actionStatus'),
     historyList: $('#historyList'),
@@ -114,6 +126,7 @@
     look: {},        // style settings besides the colors (see Render.normalizeStyle)
     logo: null,      // the logo picture: { href, image, width, height }; kept only in this tab
     eclBeforeLogo: null, // the level the user had before a logo raised it to H
+    fileNameEdited: false, // once the user types a file name, it's no longer filled in for them
     current: null,   // last valid render: { qr, payload, summary, fields, box }
     draftId: null,   // history entry being refined by the current edit streak
   };
@@ -202,7 +215,7 @@
    * 5. Live preview: validate → build → draw
    * ------------------------------------------------------------ */
   function setActionsEnabled(enabled) {
-    [els.btnPng, els.btnSvg, els.btnCopy].forEach((b) => { b.disabled = !enabled; });
+    [els.btnPng, els.btnJpeg, els.btnWebp, els.btnSvg, els.btnPdf, els.btnCopy, els.btnCopySvg].forEach((b) => { b.disabled = !enabled; });
   }
 
   function render({ fromHistory = false } = {}) {
@@ -237,6 +250,7 @@
       els.sizeNote.textContent = '';
       els.capacity.hidden = true;
       setText(els.logoWarning, '');
+      updateExport();
       showDensity(false);
       checkLater.cancel();
       showScanCheck(null);
@@ -254,6 +268,8 @@
     setText(els.logoWarning, Render.logoWarning(style, n));
     showDensity(box.module < Render.MIN_SCAN_MODULE, Render.sizeForModule(n, Render.MIN_SCAN_MODULE, style.quiet));
     state.current = { qr, payload: res.payload, summary: res.summary, fields, box, style };
+    if (!state.fileNameEdited) els.fileName.value = Exporter.defaultFileName(state.type, res.summary);
+    updateExport();
     els.scanCheck.setAttribute('aria-busy', 'true');
     checkLater();
 
@@ -350,6 +366,7 @@
     els.panels.forEach((panel) => { panel.hidden = panel.dataset.type !== type; });
     state.type = type;
     state.draftId = null;
+    state.fileNameEdited = false;
     renderDebounced.cancel();
     render();
   }
@@ -758,8 +775,11 @@
     statusTimer = setTimeout(() => { els.status.textContent = ''; }, 3000);
   }
 
-  // Time stamp in the user's local time, e.g. qr-text-2026-01-16-03-30-00.png
+  // The file name from the name box, cleaned. With the box empty, a time
+  // stamp in the user's local time, e.g. qr-text-2026-01-16-03-30-00.png
   function fileName(ext) {
+    const typed = els.fileName.value.trim();
+    if (typed) return `${Exporter.cleanFileName(typed)}.${ext}`;
     const d = new Date();
     const pad = (v) => String(v).padStart(2, '0');
     const stamp = [d.getFullYear(), pad(d.getMonth() + 1), pad(d.getDate()),
@@ -778,28 +798,140 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const canvasBlob = () => new Promise((resolve, reject) => {
-    els.canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not create image'))), 'image/png');
+  const blobOf = (canvas, type, quality) => new Promise((resolve, reject) => {
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not create image'))), type, quality);
   });
+  const canvasBlob = () => blobOf(els.canvas, 'image/png');
 
-  els.btnPng.addEventListener('click', async () => {
-    if (!state.current) return;
-    try {
-      downloadBlob(await canvasBlob(), fileName('png'));
-      announce('PNG downloaded');
-      commitHistory();
-    } catch {
-      announce('Couldn’t create the PNG. Please try again.', 'error');
+  /* ------------------------------------------------------------
+   * 8b. Export: the size (the size slider's pixels, or a print size at a
+   *     resolution) and each format.
+   * ------------------------------------------------------------ */
+  const exportMode = () => ($('input[name="exportSize"]:checked') || {}).value || 'pixels';
+
+  // { px, print } where print is Exporter.printSize(...) or null; or { error }.
+  function exportSize() {
+    if (exportMode() !== 'print') return { px: state.size, print: null };
+    const print = Exporter.printSize(els.printSize.value, els.printUnit.value, els.printDpi.value);
+    if (!print) return { error: 'Enter a width greater than 0.' };
+    if (print.px > Exporter.MAX_PIXELS) return { error: `That’s ${print.px} px wide, more than ${Exporter.MAX_PIXELS} px. Choose a smaller size or a lower resolution.` };
+    if (print.px < Exporter.MIN_PIXELS) return { error: `That’s only ${print.px} px wide. Choose a larger size or a higher resolution.` };
+    return { px: print.px, print };
+  }
+
+  // The note under the size, the printed module size, and whether downloads can go ahead.
+  function updateExport() {
+    const print = exportMode() === 'print';
+    els.printSizeFields.hidden = !print;
+    const cur = state.current;
+    const size = exportSize();
+    let note = '';
+    let warning = size.error || '';
+    if (!size.error && cur) {
+      const n = cur.qr.getModuleCount();
+      const box = Render.layout(n, size.px, cur.style.quiet);
+      if (print) {
+        const mm = (size.print.mm * box.module) / size.px;
+        const unit = els.printUnit.value === 'in' ? 'in' : 'cm';
+        note = `${els.printSize.value} ${unit} at ${size.print.dpi} DPI: ${size.px} × ${size.px} px, ${mm.toFixed(2)} mm per module.`;
+        if (mm < WifiCard.MIN_MODULE_MM) warning = `Modules are only ${mm.toFixed(2)} mm when printed this size, so some phones may not scan it. Print it larger or use less data.`;
+      } else {
+        note = `${size.px} × ${size.px} px (the size above).`;
+      }
     }
-  });
+    setText(els.exportSizeNote, note);
+    setText(els.exportWarning, warning);
+    setActionsEnabled(!!cur && !size.error);
+  }
 
-  els.btnSvg.addEventListener('click', () => {
+  // The code drawn at the export size (the preview itself when it's the same size).
+  function exportCanvas(px, { fill = false } = {}) {
+    const cur = state.current;
+    let canvas = els.canvas;
+    if (px !== state.size) {
+      canvas = document.createElement('canvas');
+      Render.drawToCanvas(canvas, cur.qr, px, cur.style);
+    }
+    if (!fill) return canvas;
+    // JPEG has no transparency: put the code on its background color.
+    const flat = document.createElement('canvas');
+    flat.width = canvas.width;
+    flat.height = canvas.height;
+    const ctx = flat.getContext('2d');
+    ctx.fillStyle = cur.style.bg;
+    ctx.fillRect(0, 0, flat.width, flat.height);
+    ctx.drawImage(canvas, 0, 0);
+    return flat;
+  }
+
+  const physicalSize = (print) => (print ? `${+Number(els.printSize.value).toFixed(3)}${els.printUnit.value === 'in' ? 'in' : 'cm'}` : null);
+  const svgText = (size) => Render.buildSvg(state.current.qr, size.px, state.current.style, { physical: physicalSize(size.print) });
+
+  async function exportPng(size) {
+    let blob = await blobOf(exportCanvas(size.px), 'image/png');
+    // A print size: write its resolution into the file, so print programs use it.
+    if (size.print) blob = new Blob([Exporter.pngWithDpi(new Uint8Array(await blob.arrayBuffer()), size.print.dpi)], { type: 'image/png' });
+    return blob;
+  }
+
+  async function exportPdf(size) {
+    const cur = state.current;
+    // Points: a print size as is, otherwise the pixels at 96 per inch.
+    const sizePt = size.print ? size.print.inches * 72 : size.px * 0.75;
+    const caption = els.pdfCaption.value;
+    const vector = Render.vectorParts(cur.qr, size.px, cur.style);
+    if (!vector.raster) return new Blob([Exporter.pdf({ sizePt, vector, caption })], { type: 'application/pdf' });
+    // Gradients and logos: a high-resolution picture of the code instead.
+    const px = Math.min(Exporter.MAX_PIXELS, Math.max(size.px, 1200));
+    const canvas = exportCanvas(px, { fill: true });
+    const jpeg = new Uint8Array(await (await blobOf(canvas, 'image/jpeg', 0.95)).arrayBuffer());
+    return new Blob([Exporter.pdf({ sizePt, image: { jpeg, width: canvas.width, height: canvas.height }, caption })], { type: 'application/pdf' });
+  }
+
+  const FORMATS = {
+    png: { label: 'PNG', make: exportPng },
+    jpeg: { label: 'JPEG', ext: 'jpg', make: async (size) => blobOf(exportCanvas(size.px, { fill: true }), 'image/jpeg', 0.92) },
+    webp: {
+      label: 'WebP',
+      make: async (size) => {
+        // 0.92: much faster than 1 (Firefox's encoder can take seconds there), and still crisp.
+        const blob = await blobOf(exportCanvas(size.px), 'image/webp', 0.92);
+        // Browsers that can't write WebP quietly give a PNG instead.
+        if (blob.type !== 'image/webp') throw new Error('This browser can’t make WebP files. Use PNG instead.');
+        return blob;
+      },
+    },
+    svg: { label: 'SVG', make: async (size) => new Blob([svgText(size)], { type: 'image/svg+xml' }) },
+    pdf: { label: 'PDF', make: exportPdf },
+  };
+
+  async function download(format) {
     if (!state.current) return;
-    const svg = Render.buildSvg(state.current.qr, state.size, state.current.style);
-    downloadBlob(new Blob([svg], { type: 'image/svg+xml' }), fileName('svg'));
-    announce('SVG downloaded');
-    commitHistory();
+    const size = exportSize();
+    if (size.error) return;
+    const f = FORMATS[format];
+    try {
+      downloadBlob(await f.make(size), fileName(f.ext || format));
+      announce(`${f.label} downloaded`);
+      commitHistory();
+    } catch (err) {
+      announce(err && /browser can/.test(err.message) ? err.message : `Couldn’t create the ${f.label}. Please try again.`, 'error');
+    }
+  }
+
+  els.btnPng.addEventListener('click', () => download('png'));
+  els.btnJpeg.addEventListener('click', () => download('jpeg'));
+  els.btnWebp.addEventListener('click', () => download('webp'));
+  els.btnSvg.addEventListener('click', () => download('svg'));
+  els.btnPdf.addEventListener('click', () => download('pdf'));
+
+  ['input', 'change'].forEach((type) => {
+    [els.printSize, els.printUnit, els.printDpi].forEach((el) => el.addEventListener(type, updateExport));
+    $$('input[name="exportSize"]').forEach((el) => el.addEventListener(type, updateExport));
   });
+  // A name the user types (or clears) is kept until the type changes. An
+  // empty box gives a time-stamped name.
+  els.fileName.addEventListener('input', () => { state.fileNameEdited = true; });
 
   els.btnCopy.addEventListener('click', async () => {
     if (!state.current) return;
@@ -811,6 +943,19 @@
       // Passing a Promise keeps Safari happy (it requires the write to start within the click).
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': canvasBlob() })]);
       announce('Copied to clipboard');
+      commitHistory();
+    } catch {
+      announce('Couldn’t copy. Your browser may have blocked clipboard access.', 'error');
+    }
+  });
+
+  els.btnCopySvg.addEventListener('click', async () => {
+    if (!state.current) return;
+    const size = exportSize();
+    if (size.error) return;
+    try {
+      await navigator.clipboard.writeText(svgText(size));
+      announce('SVG code copied');
       commitHistory();
     } catch {
       announce('Couldn’t copy. Your browser may have blocked clipboard access.', 'error');

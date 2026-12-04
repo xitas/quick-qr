@@ -641,20 +641,42 @@ var Render = (() => {
     return box;
   }
 
-  // Vector version: a <path> per layer in module units, scaled by the viewBox.
-  function buildSvg(qr, size, styleOrFg, bg) {
-    const p = plan(qr, styleFrom(styleOrFg, bg));
-    const shaped = isShaped(p);
-    // The modules line up with whole pixels at the SVG's own size, exactly as
-    // in the PNG (layout() above), so the two match. Modules on fractional
-    // pixels blur, and dense codes at the smallest allowed size then didn't
-    // scan. Only codes too dense for 1 px modules keep the plain viewBox.
+  // The part of the plan an image of `size` pixels shows, in module units.
+  // The modules line up with whole pixels at that size, exactly as in the PNG
+  // (layout() above), so the two match. Modules on fractional pixels blur, and
+  // dense codes at the smallest allowed size then didn't scan. Only codes too
+  // dense for 1 px modules get the plain view (the code and its quiet zone).
+  function viewOf(p, size) {
     const box = layout(p.count, size, p.quiet);
-    let view = [0, 0, p.total, p.total];
-    if (box.even) {
-      const start = p.quiet - box.offset / box.module;
-      view = [start, start, size / box.module, size / box.module];
-    }
+    if (!box.even) return [0, 0, p.total, p.total];
+    const start = p.quiet - box.offset / box.module;
+    return [start, start, size / box.module, size / box.module];
+  }
+
+  // The drawing as flat-colored vector paths, for formats other than SVG (the
+  // PDF). `raster` is true when the code has a gradient or a logo, which those
+  // paths can't show; such codes are embedded as an image instead.
+  function vectorParts(qr, size, styleInput) {
+    const p = plan(qr, normalizeStyle(styleInput));
+    const layers = p.layers.map((layer) => ({ color: layer.fill.color, d: layerPath(layer) })).filter((l) => l.d);
+    if (p.logo && p.logo.pad) layers.push({ color: p.logo.pad.color, d: padPath(p.logo.pad) });
+    return {
+      view: viewOf(p, size),
+      background: p.background,
+      layers,
+      raster: !!(p.logo || p.layers.some((layer) => layer.fill.gradient)),
+    };
+  }
+
+  // Vector version: a <path> per layer in module units, scaled by the viewBox.
+  // `options.physical` (for example "5cm") sets the printed size; the pixel
+  // `size` still decides how the modules line up.
+  function buildSvg(qr, size, styleOrFg, bgOrOptions) {
+    const legacy = typeof styleOrFg === 'string';
+    const p = plan(qr, styleFrom(styleOrFg, legacy ? bgOrOptions : undefined));
+    const options = !legacy && bgOrOptions && typeof bgOrOptions === 'object' ? bgOrOptions : {};
+    const shaped = isShaped(p);
+    const view = viewOf(p, size);
     // Six decimals, so the modules land within a millionth of a pixel.
     const [vx, vy, vw, vh] = view.map((v) => String(Math.round(v * 1e6) / 1e6 + 0));
     const at = vx === '0' && vy === '0' ? '' : `x="${vx}" y="${vy}" `;
@@ -686,15 +708,16 @@ var Render = (() => {
     }
     // Crisp edges suit squares only; curves need smoothing.
     const crisp = shaped ? '' : ' shape-rendering="crispEdges"';
+    const physical = typeof options.physical === 'string' && /^\d+(\.\d+)?(cm|in|mm)$/.test(options.physical) ? options.physical : null;
     return `<?xml version="1.0" encoding="UTF-8"?>\n` +
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${vx} ${vy} ${vw} ${vh}"${crisp}>` +
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${physical || size}" height="${physical || size}" viewBox="${vx} ${vy} ${vw} ${vh}"${crisp}>` +
       `${body}</svg>\n`;
   }
 
   return {
     QUIET_ZONE, MAX_QUIET, MIN_SCAN_MODULE, MODULE_SHAPES, EYE_FRAMES, EYE_BALLS, LOGO_PADS, MIN_LOGO, MAX_LOGO, DEFAULT_LOGO, LOGO_LIMITS, FINDER, ALIGNMENT, TIMING, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY, DEFAULT_STYLE,
     setupLibrary, createQr, utf8Length, versionOf, capacity, tooMuchDataMessage,
-    PRESETS, presetOf, normalizeStyle, styleDiff, maxLogoSize, logoWarning, logoPlacement, eyeBallsFor, EYE_MATCHES, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
+    PRESETS, presetOf, normalizeStyle, styleDiff, maxLogoSize, logoWarning, logoPlacement, eyeBallsFor, EYE_MATCHES, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg, vectorParts,
   };
 })();
 
