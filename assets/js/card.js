@@ -13,6 +13,8 @@ var WifiCard = (() => {
     business: { label: 'Business card (85 × 55 mm)', w: 85, h: 55, qr: 36 },
     a6: { label: 'A6 (105 × 148 mm)', w: 105, h: 148, qr: 74 },
     page: { label: 'Full page', w: null, h: null, qr: 140 },
+    // Batch mode's print sheet: a code with its caption under it.
+    label: { label: 'Label (50 × 60 mm)', w: 50, h: 60, qr: 44 },
   };
 
   const PAPERS = {

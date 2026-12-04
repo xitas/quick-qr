@@ -597,8 +597,9 @@ input[type="range"]:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 /* ---------- Create / Read ----------
    html[data-mode] is set before first paint by the inline script in index.html. */
-:root[data-mode="read"] .create-only { display: none; }
+:root[data-mode="read"] .create-only, :root[data-mode="batch"] .create-only { display: none; }
 :root:not([data-mode="read"]) .read-view { display: none; }
+:root:not([data-mode="batch"]) .batch-view { display: none; }
 
 .mode-switch {
   grid-column: 1 / -1;
@@ -628,6 +629,34 @@ input[type="range"]:focus-visible { outline-offset: 4px; border-radius: 6px; }
 
 /* ---------- Read mode ---------- */
 .read-view { grid-column: 1 / -1; display: grid; gap: 16px; min-width: 0; }
+
+/* ---------- Batch mode ---------- */
+.batch-view { grid-column: 1 / -1; display: grid; gap: 14px; min-width: 0; }
+.batch-view textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .85rem; }
+.batch-actions, .batch-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.batch-setup { display: grid; gap: 14px; }
+.batch-setup h2 { margin: 6px 0 0; }
+.batch-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 10px; }
+.batch-summary { margin: 0; font-weight: 550; }
+.table-wrap { max-height: 22rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.table-wrap:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.batch-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.batch-table th, .batch-table td { padding: 6px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.batch-table th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; }
+.batch-table td { overflow-wrap: anywhere; }
+.batch-table tr[data-ok="false"] td { color: var(--text); font-weight: 600; }
+.batch-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+/* The progress bar, styled by hand so every browser draws it in the theme's grays. */
+.batch-progress progress {
+  -webkit-appearance: none; appearance: none;
+  flex: 1 1 12rem; height: 10px;
+  border: 1px solid var(--border-strong); border-radius: 999px;
+  background: var(--surface-2); color: var(--solid);
+  overflow: hidden;
+}
+.batch-progress progress::-webkit-progress-bar { background: var(--surface-2); }
+.batch-progress progress::-webkit-progress-value { background: var(--solid); }
+.batch-progress progress::-moz-progress-bar { background: var(--solid); }
 
 .drop-zone {
   display: grid; justify-items: center; gap: 10px;
@@ -773,6 +802,16 @@ a.btn { display: inline-block; color: inherit; text-decoration: none; text-align
 .wifi-card.cut { outline: 0.3mm dashed var(--cut-line); outline-offset: -0.15mm; }
 
 .print-sheet.tiled { display: grid; }
+.print-sheet + .print-sheet { break-before: page; }
+/* Batch mode's print sheet: a code and its caption on each label. */
+.batch-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2mm;
+  padding: 2mm; overflow: hidden;
+  color: var(--print-ink); background: var(--print-paper);
+  font-size: 3mm; text-align: center;
+}
+.batch-tile-caption { margin: 0; max-width: 100%; overflow-wrap: anywhere; line-height: 1.2; }
+.batch-tile.cut { outline: 0.3mm dashed var(--cut-line); outline-offset: -0.15mm; }
 #printArea { display: none; }
 
 @media print {

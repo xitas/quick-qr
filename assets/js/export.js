@@ -318,6 +318,88 @@ var Exporter = (() => {
     return concat(parts);
   }
 
+  /* ------------------------------------------------------------
+   * ZIP files, without libraries. Entries are deflated with the browser's
+   * CompressionStream('deflate-raw') where it exists and it helps, and stored
+   * as they are otherwise (PNGs are compressed already). File names are UTF-8
+   * (general purpose flag bit 11).
+   * ------------------------------------------------------------ */
+  async function deflateRaw(bytes) {
+    if (typeof CompressionStream === 'undefined') return null;
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch {
+      return null; // a browser without deflate-raw: store instead
+    }
+  }
+
+  // MS-DOS time and date, as ZIP files keep them.
+  function dosDateTime(d) {
+    const time = (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2);
+    const date = ((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    return [time, date];
+  }
+
+  /**
+   * files: [{ name, data: Uint8Array, compress = true }]. Returns a Uint8Array.
+   */
+  async function zip(files, { date = new Date() } = {}) {
+    const enc = new TextEncoder();
+    const [time, day] = dosDateTime(date);
+    const locals = [];
+    const centrals = [];
+    let offset = 0;
+    for (const file of files) {
+      const name = enc.encode(file.name);
+      const data = file.data;
+      const crc = crc32(data);
+      let method = 0;
+      let body = data;
+      if (file.compress !== false) {
+        const packed = await deflateRaw(data);
+        if (packed && packed.length < data.length) { method = 8; body = packed; }
+      }
+      const local = new DataView(new ArrayBuffer(30));
+      local.setUint32(0, 0x04034b50, true);
+      local.setUint16(4, 20, true);              // version needed: 2.0
+      local.setUint16(6, 0x0800, true);          // UTF-8 names
+      local.setUint16(8, method, true);
+      local.setUint16(10, time, true);
+      local.setUint16(12, day, true);
+      local.setUint32(14, crc, true);
+      local.setUint32(18, body.length, true);
+      local.setUint32(22, data.length, true);
+      local.setUint16(26, name.length, true);
+      local.setUint16(28, 0, true);
+      locals.push(new Uint8Array(local.buffer), name, body);
+
+      const central = new DataView(new ArrayBuffer(46));
+      central.setUint32(0, 0x02014b50, true);
+      central.setUint16(4, 20, true);            // made by: 2.0
+      central.setUint16(6, 20, true);
+      central.setUint16(8, 0x0800, true);
+      central.setUint16(10, method, true);
+      central.setUint16(12, time, true);
+      central.setUint16(14, day, true);
+      central.setUint32(16, crc, true);
+      central.setUint32(20, body.length, true);
+      central.setUint32(24, data.length, true);
+      central.setUint16(28, name.length, true);
+      central.setUint32(42, offset, true);       // where its local header is
+      centrals.push(new Uint8Array(central.buffer), name);
+      offset += 30 + name.length + body.length;
+    }
+    const directory = concat(centrals);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, directory.length, true);
+    end.setUint32(16, offset, true);
+    return concat([...locals, directory, new Uint8Array(end.buffer)]);
+  }
+
   function concat(parts) {
     const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
     let o = 0;
@@ -328,7 +410,7 @@ var Exporter = (() => {
   return {
     DPIS, MAX_PIXELS, MIN_PIXELS, MM_PER_INCH,
     printSize, crc32, pngWithDpi, cleanFileName, defaultFileName, uniqueNames,
-    parsePath, arcToCubics, pathToPdf, winAnsi, pdf, concat,
+    parsePath, arcToCubics, pathToPdf, winAnsi, pdf, zip, concat,
   };
 })();
 

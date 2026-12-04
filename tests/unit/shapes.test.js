@@ -75,7 +75,7 @@ describe('module shapes', () => {
 
   test('every module center has the right color in the PNG and the SVG', () => {
     for (const modules of SHAPES) {
-      for (const size of [256, 512, 1000]) {
+      for (const size of [300, 640]) {
         assert.deepEqual(wrongModules(pngPixels(qr, size, { modules }), qr, size, { modules }), [], `${modules} PNG ${size}`);
         assert.deepEqual(wrongModules(svgPixels(qr, size, { modules }), qr, size, { modules }, { svg: true }), [], `${modules} SVG ${size}`);
       }

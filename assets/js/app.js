@@ -529,6 +529,7 @@
       : '');
     els.previewFrame.classList.toggle('transparent', style.transparent);
     syncPresets();
+    BatchView.refresh();
   }
 
   // Only change a message when it changes, so screen readers announce it once.
@@ -1117,6 +1118,8 @@
   if (libReady) buildPresets();
   Theme.init(els.themeSwitch);
   Reader.init({ onCreateFrom: createFrom });
+  // Batch mode uses Create mode's style, size and error correction.
+  BatchView.init({ getLook: () => ({ style: currentStyle(), size: state.size, ecl: state.ecl }) });
   // The WiFi card uses the code as it is now (password included: the card is
   // for guests and is never saved).
   PrintCard.init({

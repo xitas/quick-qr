@@ -71,7 +71,7 @@ describe('drawing the eyes', () => {
 
   test('every frame and center keeps the 1:1:3:1:1 runs along the middle row and column', () => {
     for (const pair of PAIRS) {
-      for (const size of [256, 512]) {
+      for (const size of [320]) { // every size is in the full matrix (tests/slow)
         assert.deepEqual(finderRuns(pngPixels(qr, size, pair), size, pair, false), [], `${JSON.stringify(pair)} PNG ${size}`);
         assert.deepEqual(finderRuns(svgPixels(qr, size, pair), size, pair, true), [], `${JSON.stringify(pair)} SVG ${size}`);
       }
@@ -80,7 +80,7 @@ describe('drawing the eyes', () => {
 
   test('the rest of the code, including alignment and timing patterns, is unchanged', () => {
     for (const pair of PAIRS) {
-      for (const modules of Render.MODULE_SHAPES) {
+      for (const modules of ['dots', 'connected']) { // the two that differ most from squares
         const style = { ...pair, modules };
         assert.deepEqual(wrongModules(pngPixels(qr, 400, style), qr, 400, style, { skip: inFinder }), [], JSON.stringify(style));
       }

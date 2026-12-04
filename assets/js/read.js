@@ -1,6 +1,6 @@
 /* ============================================================
    Quick QR — read.js
-   The Create / Read switch, and Read mode: read a QR code from an image
+   The Create / Read / Batch switch, and Read mode: read a QR code from an image
    (upload, drag and drop, or paste) or from the camera, and show what it
    contains. Images and camera frames are read on this device only. They
    are never uploaded, recorded or saved.
@@ -25,13 +25,14 @@ var Reader = (() => {
   let current = null;            // { text, parsed } of the result on screen
 
   /* ------------------------------------------------------------
-   * Mode: Create or Read. The inline <head> script applies the saved mode
+   * Mode: Create, Read or Batch. The inline <head> script applies the saved mode
    * before first paint (html[data-mode]); CSS shows the matching sections.
    * ------------------------------------------------------------ */
-  const getMode = () => (document.documentElement.dataset.mode === 'read' ? 'read' : 'create');
+  const MODES = ['create', 'read', 'batch'];
+  const getMode = () => (MODES.includes(document.documentElement.dataset.mode) ? document.documentElement.dataset.mode : 'create');
 
   function setMode(mode, { save = true } = {}) {
-    const next = mode === 'read' ? 'read' : 'create';
+    const next = MODES.includes(mode) ? mode : 'create';
     const prev = getMode();
     document.documentElement.dataset.mode = next;
     els.modeRadios.forEach((r) => { r.checked = r.value === next; });

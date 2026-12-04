@@ -25,9 +25,12 @@
       document.querySelector('meta[name="color-scheme"]').content = theme;
       var themeColor = document.querySelector('meta[name="theme-color"]');
       themeColor.content = themeColor.getAttribute('data-' + theme);
-      // Create or Read mode, also before first paint (quickqr-mode).
+      // Create, Read or Batch mode, also before first paint (quickqr-mode).
       var mode = 'create';
-      try { if (localStorage.getItem('quickqr-mode') === 'read') mode = 'read'; } catch (e) {}
+      try {
+        var m = localStorage.getItem('quickqr-mode');
+        if (m === 'read' || m === 'batch') mode = m;
+      } catch (e) {}
       root.dataset.mode = mode;
     })();
   </script>
@@ -51,8 +54,10 @@
      13. card.js            → WifiCard     (WiFi card sizes, layout and print checks, pure)
      14. print.js           → PrintCard    (Print WiFi card dialog and printing; uses WifiCard, Render, Scan)
      15. camera.js          → Camera       (starts and stops the camera for Read mode)
-     16. read.js            → Reader       (Create / Read switch and Read mode; uses QrParse, Scan, Store, Camera)
-     17. app.js             →              (page UI; uses all of the above)
+     16. read.js            → Reader       (Create / Read / Batch switch and Read mode; uses QrParse, Scan, Store, Camera)
+     17. batch.js           → Batch        (CSV reading, column matching, row checks and the ZIP, pure; uses QrTypes, Render, Exporter)
+     18. batch-view.js      → BatchView    (Batch mode's page; uses Batch, PrintCard; files are built in batch-worker.js)
+     19. app.js             →              (page UI; uses all of the above)
   -->
   <script src="assets/vendor/qrcode-generator/qrcode.js" defer></script>
   <script src="assets/js/jsqr-capture.js" defer></script>
@@ -70,6 +75,8 @@
   <script src="assets/js/print.js" defer></script>
   <script src="assets/js/camera.js" defer></script>
   <script src="assets/js/read.js" defer></script>
+  <script src="assets/js/batch.js" defer></script>
+  <script src="assets/js/batch-view.js" defer></script>
   <script src="assets/js/app.js" defer></script>
 </head>
 <body>
@@ -106,7 +113,60 @@
       <legend class="visually-hidden">Mode</legend>
       <label><input type="radio" name="mode" value="create" checked><span>Create</span></label>
       <label><input type="radio" name="mode" value="read"><span>Read</span></label>
+      <label><input type="radio" name="mode" value="batch"><span>Batch</span></label>
     </fieldset>
+
+    <!-- Batch mode: many codes from a CSV file. The data stays on this device and is never saved. -->
+    <section id="batchView" class="batch-view" aria-labelledby="batchHeading">
+      <h1 id="batchHeading">Make many codes</h1>
+      <p class="field-help">Paste or upload a CSV file with a header row and one code per row. Nothing leaves this device, and nothing is saved.</p>
+      <div class="field">
+        <label for="batchText">CSV data</label>
+        <textarea id="batchText" rows="6" spellcheck="false" autocomplete="off" placeholder="ssid,password&#10;Office,correct-horse-9&#10;Guests,welcome-2026"></textarea>
+      </div>
+      <div class="batch-actions">
+        <button id="batchChoose" type="button" class="btn">Upload a CSV file</button>
+        <input id="batchFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain" hidden>
+      </div>
+      <p id="batchStatus" class="message" role="status" aria-live="polite"></p>
+
+      <div id="batchSetup" class="batch-setup" hidden>
+        <div class="field">
+          <label for="batchType">QR type</label>
+          <select id="batchType"></select>
+        </div>
+        <fieldset class="field batch-columns">
+          <legend>Columns</legend>
+          <p class="field-help">Which column holds each field. Guessed from the column names.</p>
+          <div id="batchFields" class="batch-fields"></div>
+        </fieldset>
+
+        <h2 id="batchPreviewHeading">Preview</h2>
+        <p id="batchSummary" class="batch-summary" aria-live="polite"></p>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="batchPreviewHeading">
+          <table id="batchTable" class="batch-table">
+            <thead><tr><th scope="col">Row</th><th scope="col">Status</th><th scope="col">Content</th><th scope="col">File name</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <fieldset class="field">
+          <legend>Files in the ZIP</legend>
+          <label class="check"><input id="batchPng" type="checkbox" checked> PNG</label>
+          <label class="check"><input id="batchSvg" type="checkbox"> SVG</label>
+        </fieldset>
+        <p class="field-help">Every code uses the style, size and error correction set in Create mode.</p>
+        <div class="batch-buttons">
+          <button id="batchZip" type="button" class="btn primary">Download ZIP</button>
+          <button id="batchPrint" type="button" class="btn">Print sheet</button>
+        </div>
+        <div id="batchProgress" class="batch-progress" hidden>
+          <progress id="batchProgressBar" max="1" value="0" aria-labelledby="batchProgressText"></progress>
+          <span id="batchProgressText" aria-live="polite"></span>
+          <button id="batchCancel" type="button" class="btn">Cancel</button>
+        </div>
+      </div>
+    </section>
 
     <!-- Read mode: read a QR code from an image (or the camera). Nothing is uploaded or saved. -->
     <section id="readView" class="read-view" aria-labelledby="readHeading">

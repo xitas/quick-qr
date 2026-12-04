@@ -186,6 +186,37 @@ var PrintCard = (() => {
     window.print();
   }
 
+  // Batch mode's print sheet: several codes per page (50 × 60 mm labels),
+  // each with its caption, and cut lines between them. Uses the same printing
+  // as the card. items: [{ src (an image URL), caption }]. Returns the layout.
+  function printSheet(items, { paper = WifiCard.defaultPaper(navigator.language) } = {}) {
+    const lay = WifiCard.layout({ size: 'label', paper, several: true });
+    const sheets = [];
+    for (let i = 0; i < items.length; i += lay.perPage) {
+      const sheet = el('div', 'print-sheet tiled');
+      sheet.style.gridTemplateColumns = `repeat(${lay.cols}, ${lay.cardW}mm)`;
+      sheet.style.gridAutoRows = `${lay.cardH}mm`;
+      for (const item of items.slice(i, i + lay.perPage)) {
+        const tile = el('div', 'batch-tile cut');
+        const img = el('img');
+        img.alt = item.caption || '';
+        img.src = item.src;
+        img.style.width = `${lay.qrMm}mm`;
+        img.style.height = `${lay.qrMm}mm`;
+        tile.append(img);
+        // Captions come from the user's file: only ever as text.
+        if (item.caption) tile.append(el('p', 'batch-tile-caption', item.caption));
+        sheet.append(tile);
+      }
+      sheets.push(sheet);
+    }
+    els.area.replaceChildren(...sheets);
+    els.pageStyle.textContent = `@page { ${lay.page}; }`;
+    document.documentElement.classList.add('printing-card');
+    window.print();
+    return { pages: sheets.length, perPage: lay.perPage, paper };
+  }
+
   function cleanUp() {
     document.documentElement.classList.remove('printing-card');
     els.area.replaceChildren();
@@ -218,5 +249,5 @@ var PrintCard = (() => {
     window.addEventListener('afterprint', cleanUp);
   }
 
-  return { init, open, close, print, cleanUp };
+  return { init, open, close, print, printSheet, cleanUp };
 })();

@@ -68,6 +68,11 @@ const STATES = {
     await expect(page.locator('#logoWarning')).not.toBeEmpty();
     await expect(page.locator('#quietWarning')).not.toBeEmpty();
   },
+  'batch: preview with an invalid row': async (page) => {
+    await page.getByRole('radio', { name: 'Batch' }).check();
+    await page.locator('#batchText').fill('ssid,password\nOffice,secret123\n,missing-name\nLab,lab-pass-1\n');
+    await expect(page.locator('#batchSummary')).toHaveText('2 codes ready, 1 row skipped (see the table).');
+  },
   'read: camera on': async (page) => {
     await page.getByRole('radio', { name: 'Read' }).check();
     // A canvas stream stands in for the camera (the design projects have no fake camera).
