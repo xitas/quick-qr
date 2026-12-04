@@ -179,17 +179,11 @@ describe('the ZIP writer', () => {
   });
 });
 
-describe('batch scan (sample)', () => {
-  test('20 rows across the types: every PNG and SVG in the ZIP reads back as its own row', async () => {
-    const types = Object.keys(Batch.FIELDS);
-    const failed = [];
-    let files = 0;
-    for (let i = 0; i < types.length; i++) {
-      const out = await checkBatch(types[i], i < 4 ? 3 : 2, { separator: [',', ';', '\t'][i % 3] });
-      files += out.files;
-      failed.push(...out.failed);
-    }
-    assert.ok(files >= 30, `${files} files`);
-    assert.deepEqual(failed, []);
+describe('batch scan (one row)', () => {
+  test('a one-row CSV: its PNG and SVG in the ZIP read back as the row', async () => {
+    // The 20-row sample and the full 1,000 rows of every type are in tests/slow.
+    const out = await checkBatch('wifi', 1, { separator: ';' });
+    assert.equal(out.files, out.valid * 2);
+    assert.deepEqual(out.failed, []);
   });
 });

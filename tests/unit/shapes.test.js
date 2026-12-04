@@ -126,9 +126,10 @@ describe('module shapes', () => {
     }
   });
 
-  test('every shape scans from the PNG and the SVG with both readers', async () => {
-    for (const modules of SHAPES) {
-      for (const [payload, ecl, size] of [['https://example.com/a', 'L', 256], ['WIFI:T:WPA;S:Home;P:correct-horse-9;;', 'H', 512], ['x'.repeat(600), 'M', 640]]) {
+  test('a shaped code scans from the PNG and the SVG with both readers', async () => {
+    // One case here; every case is in tests/slow/style-scans.test.js.
+    for (const modules of ['connected']) {
+      for (const [payload, ecl, size] of [['WIFI:T:WPA;S:Home;P:correct-horse-9;;', 'H', 512]]) {
         const q = Render.createQr(payload, ecl);
         assert.deepEqual(failedReads(await decodeOutputs(q, size, { modules }), payload), [], `${modules} ${ecl} ${size}`);
       }

@@ -148,9 +148,10 @@ describe('drawing the eyes', () => {
     assert.equal(svg.match(/h1v1h-1z/g).length, (() => { let k = 0; for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) k++; return k; })());
   });
 
-  test('matching frames and centers scan from the PNG and the SVG with both readers', async () => {
-    for (const pair of PAIRS) {
-      for (const [payload, ecl, size, modules] of [['https://example.com/a', 'M', 256, 'dots'], ['x'.repeat(400), 'Q', 512, 'connected'], ['WIFI:T:WPA;S:Home;P:secret12;;', 'H', 384, 'rounded']]) {
+  test('a frame and center pair scans from the PNG and the SVG with both readers', async () => {
+    // One case here; every case is in tests/slow/style-scans.test.js.
+    for (const pair of [{ eyeFrame: 'circle', eyeBall: 'dot' }]) {
+      for (const [payload, ecl, size, modules] of [['x'.repeat(400), 'Q', 512, 'connected']]) {
         const style = { ...pair, modules, eyeColor: '#333333' };
         assert.deepEqual(failedReads(await decodeOutputs(Render.createQr(payload, ecl), size, style), payload), [], `${JSON.stringify(style)} ${ecl}`);
       }

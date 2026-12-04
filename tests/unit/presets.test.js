@@ -36,9 +36,10 @@ describe('presets', () => {
     assert.equal(Render.presetOf({ fg: '#111111' }), null);
   });
 
-  test('every preset scans from the PNG and the SVG with both readers', async () => {
-    for (const { name, style } of Render.PRESETS) {
-      for (const [payload, ecl, size] of [['https://example.com/p', 'M', 256], ['WIFI:T:WPA;S:Home;P:secret12;;', 'H', 384], ['x'.repeat(700), 'L', 640]]) {
+  test('a preset scans from the PNG and the SVG with both readers', async () => {
+    // One case here; every case is in tests/slow/style-scans.test.js.
+    for (const { name, style } of [Render.PRESETS.find((p) => p.id === 'gradient')]) {
+      for (const [payload, ecl, size] of [['WIFI:T:WPA;S:Home;P:secret12;;', 'H', 384]]) {
         assert.deepEqual(failedReads(await decodeOutputs(Render.createQr(payload, ecl), size, style), payload), [], `${name} ${ecl} ${size}`);
       }
     }

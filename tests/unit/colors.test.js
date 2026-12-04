@@ -78,9 +78,10 @@ describe('gradients', () => {
     assert.match(own, /fill="url\(#qr-fill-0\)"\/><path d="[^"]+" fill="#333333"\/>/);
   });
 
-  test('gradient codes scan from the PNG and the SVG with both readers', async () => {
-    for (const style of [linear, radial, { ...linear, modules: 'rounded', eyeFrame: 'rounded', eyeBall: 'circle' }]) {
-      for (const [payload, ecl, size] of [['https://example.com/g', 'M', 256], ['x'.repeat(500), 'H', 640]]) {
+  test('a gradient code scans from the PNG and the SVG with both readers', async () => {
+    // One case here; every case is in tests/slow/style-scans.test.js.
+    for (const style of [radial]) {
+      for (const [payload, ecl, size] of [['https://example.com/g', 'M', 256]]) {
         assert.deepEqual(failedReads(await decodeOutputs(Render.createQr(payload, ecl), size, style), payload), [], `${JSON.stringify(style)} ${ecl}`);
       }
     }
@@ -128,7 +129,7 @@ describe('the quiet zone', () => {
   });
 
   test('codes with a smaller margin still scan in this test (the app warns below 4)', async () => {
-    for (const quiet of [1, 2, 3]) {
+    for (const quiet of [2]) { // 1 and 3 are in tests/slow/style-scans.test.js
       const payload = 'https://example.com/q' + quiet;
       assert.deepEqual(failedReads(await decodeOutputs(Render.createQr(payload, 'M'), 384, { quiet }), payload), [], `quiet ${quiet}`);
     }

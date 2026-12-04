@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const os = require('node:os');
 const path = require('node:path');
 const { Worker } = require('node:worker_threads');
-const { Batch } = require('../helpers/batch-tools.js');
+const { Batch, checkBatch } = require('../helpers/batch-tools.js');
 
 const TYPES = Object.keys(Batch.FIELDS);
 const PARALLEL = Math.max(1, Math.min(TYPES.length, (os.availableParallelism ? os.availableParallelism() : os.cpus().length) - 1));
@@ -56,4 +56,19 @@ describe('batch scan (full)', () => {
       assert.deepEqual(out.failed, []);
     });
   }
+});
+
+describe('batch scan (20-row sample)', () => {
+  test('20 rows across the types and separators: every PNG and SVG in the ZIP reads back as its own row', async () => {
+    const types = Object.keys(Batch.FIELDS);
+    const failed = [];
+    let files = 0;
+    for (let i = 0; i < types.length; i++) {
+      const out = await checkBatch(types[i], i < 4 ? 3 : 2, { separator: [',', ';', '	'][i % 3] });
+      files += out.files;
+      failed.push(...out.failed);
+    }
+    assert.ok(files >= 30, `${files} files`);
+    assert.deepEqual(failed, []);
+  });
 });

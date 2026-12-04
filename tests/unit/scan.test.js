@@ -6,11 +6,14 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const { QrTypes, Render } = require('../helpers/app.js');
 const { fakeCanvas, decodeBoth } = require('../helpers/pixels.js');
-const { QZ, ECLS, CAPACITY, canvasPixels, svgPixels, assertScans, text, sizeSweep } = require('../helpers/scan-tools.js');
+const { ECLS, CAPACITY, canvasPixels, assertScans, text, sizeSweep } = require('../helpers/scan-tools.js');
 const recorded = require('../fixtures/recorded-payloads.json');
 
+// One recorded case of each type here; every case is in tests/slow/scan-samples.test.js.
 describe('every QR type scans (canvas and SVG, both readers)', () => {
-  for (const c of recorded.cases.filter((x) => x.status === 'ok' && !x.renderError)) {
+  const firstOfEach = recorded.cases.filter((x, i, all) => x.status === 'ok' && !x.renderError &&
+    all.findIndex((y) => y.type === x.type && y.status === 'ok' && !y.renderError) === i);
+  for (const c of firstOfEach) {
     test(`${c.type}: ${c.label}`, async () => {
       const res = QrTypes.TYPES[c.type].build(c.fields);
       assert.equal(res.payload, c.payload);
@@ -25,11 +28,10 @@ describe('every error correction level scans', () => {
     'WIFI:T:WPA;S:My\\;Net;P:p\\\\a\\:ss;;',
     'BEGIN:VCARD\r\nVERSION:3.0\r\nN:Doe;Jane;;;\r\nFN:Jane Doe\r\nTEL;TYPE=CELL:+15551234567\r\nEND:VCARD',
   ];
-  for (const ecl of ECLS) {
-    test(`level ${ecl}`, async () => {
-      for (const p of payloads) await assertScans(p, { ecl });
-    });
-  }
+  // One level and payload here; all of them are in tests/slow/scan-samples.test.js.
+  test('level H', async () => {
+    await assertScans(payloads[1], { ecl: 'H' });
+  });
 });
 
 describe('text in several scripts scans as UTF-8', () => {
@@ -43,11 +45,10 @@ describe('text in several scripts scans as UTF-8', () => {
     hindi: 'नमस्ते दुनिया',
     mixed: 'Hello سلام 你好 Привет 😀',
   };
-  for (const [name, s] of Object.entries(samples)) {
-    test(name, async () => {
-      for (const ecl of ['L', 'H']) await assertScans(s, { ecl });
-    });
-  }
+  // The mixed sample here; each script on its own is in tests/slow/scan-samples.test.js.
+  test('mixed', async () => {
+    await assertScans(samples.mixed, { ecl: 'L' });
+  });
 });
 
 describe('colors', () => {
@@ -61,22 +62,14 @@ describe('colors', () => {
 });
 
 describe('data near the maximum length', () => {
-  for (const ecl of ECLS) {
-    test(`level ${ecl}: ${CAPACITY[ecl]} bytes fit and scan; one more byte is refused`, async () => {
-      const max = text(CAPACITY[ecl]);
-      const qr = Render.createQr(max, ecl);
-      assert.equal(qr.getModuleCount(), 177);
+  // Every level fits its maximum and refuses one byte more. Reading the
+  // maximum back at each level is in tests/slow/scan-samples.test.js.
+  test('the maximum fits at every level, and one more byte is refused', () => {
+    for (const ecl of ECLS) {
+      assert.equal(Render.createQr(text(CAPACITY[ecl]), ecl).getModuleCount(), 177);
       assert.throws(() => Render.createQr(text(CAPACITY[ecl] + 1), ecl));
-      // 4 px per module (sizes that divide evenly) so this checks the data, not the drawing.
-      const size = (177 + QZ * 2) * 4;
-      const canvas = await decodeBoth(canvasPixels(qr, size));
-      assert.equal(canvas.zxing, max);
-      assert.equal(canvas.jsqr, max);
-      const svg = await decodeBoth(svgPixels(qr, size));
-      assert.equal(svg.zxing, max);
-      assert.equal(svg.jsqr, max);
-    });
-  }
+    }
+  });
 
   test('multi-byte text is limited by bytes, not characters', async () => {
     const zh = '码'.repeat(Math.floor(CAPACITY.L / 3)); // 3 bytes each in UTF-8

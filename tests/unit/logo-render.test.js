@@ -119,9 +119,10 @@ describe('drawing the logo', () => {
     assert.doesNotMatch(Render.buildSvg(qr, 512, style), /<path d="[^"]+" fill="#ffffff"\/>/);
   });
 
-  test('at each level’s largest size, the code scans with both readers (PNG and SVG)', async () => {
-    for (const ecl of ['M', 'Q', 'H']) {
-      for (const [payload, pad, logo] of [['https://example.com/a', 'circle', pngLogo], ['x'.repeat(200), 'square', svgLogo], ['WIFI:T:WPA;S:Home;P:secret12;;', 'none', pngLogo]]) {
+  test('at the largest size for H, the code scans with both readers (PNG and SVG)', async () => {
+    // One case here; every case is in tests/slow/style-scans.test.js.
+    for (const ecl of ['H']) {
+      for (const [payload, pad, logo] of [['https://example.com/a', 'circle', pngLogo]]) {
         const q = Render.createQr(payload, ecl);
         const style = { modules: 'dots', logo: { ...logo, size: Render.maxLogoSize(ecl), pad } };
         assert.deepEqual(failedReads(await decodeOutputs(q, 512, style), payload), [], `${ecl} ${pad}`);

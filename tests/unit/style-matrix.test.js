@@ -5,5 +5,6 @@ const { describe } = require('node:test');
 const { runMatrix, PAYLOADS } = require('../helpers/style-matrix.js');
 
 describe('style scan matrix (sample)', () => {
-  runMatrix('a spread-out sample of 12 combinations scans, or is prevented or warned about', { count: 12, payloads: [PAYLOADS[1]] });
+  // Two combinations here; the full matrix is in tests/slow/style-matrix.test.js.
+  runMatrix('a sample of 2 combinations scans, or is prevented or warned about', { count: 2, payloads: [PAYLOADS[1]] });
 });
