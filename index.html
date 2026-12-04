@@ -57,7 +57,10 @@
      16. read.js            → Reader       (Create / Read / Batch switch and Read mode; uses QrParse, Scan, Store, Camera)
      17. batch.js           → Batch        (CSV reading, column matching, row checks and the ZIP, pure; uses QrTypes, Render, Exporter)
      18. batch-view.js      → BatchView    (Batch mode's page; uses Batch, PrintCard; files are built in batch-worker.js)
-     19. app.js             →              (page UI; uses all of the above)
+     19. library.js         → Library      (saved codes: format, migrations, checks, import and export, pure; uses QrTypes, Render, Logo, Batch)
+     20. library-db.js      → LibraryDB    (saved codes in IndexedDB, or in memory where it's blocked; uses Library)
+     21. saved-view.js      → SavedView    (the Saved list and the name dialog; uses Library, LibraryDB, Render)
+     22. app.js             →              (page UI; uses all of the above)
   -->
   <script src="assets/vendor/qrcode-generator/qrcode.js" defer></script>
   <script src="assets/js/jsqr-capture.js" defer></script>
@@ -77,6 +80,9 @@
   <script src="assets/js/read.js" defer></script>
   <script src="assets/js/batch.js" defer></script>
   <script src="assets/js/batch-view.js" defer></script>
+  <script src="assets/js/library.js" defer></script>
+  <script src="assets/js/library-db.js" defer></script>
+  <script src="assets/js/saved-view.js" defer></script>
   <script src="assets/js/app.js" defer></script>
 </head>
 <body>
@@ -687,11 +693,30 @@
         <div class="actions">
           <button id="copyImage" type="button" class="btn" disabled>Copy image</button>
           <button id="copySvg" type="button" class="btn" disabled>Copy SVG code</button>
+          <button id="saveCode" type="button" class="btn wide" disabled>Save to my codes…</button>
         </div>
         <p id="actionStatus" class="action-status" role="status" aria-live="polite"></p>
       </section>
     </section>
     </div>
+
+    <!-- Full width: saved codes, kept on purpose (IndexedDB, in this browser only). -->
+    <section class="saved create-only" aria-labelledby="savedHeading">
+      <div class="history-head">
+        <h2 id="savedHeading">Saved</h2>
+      </div>
+      <p id="savedNote" class="message" data-kind="info" role="status" aria-live="polite"></p>
+      <div class="saved-controls">
+        <input id="savedSearch" type="search" placeholder="Search saved codes" aria-label="Search saved codes" autocomplete="off">
+        <select id="savedSort" aria-label="Sort saved codes">
+          <option value="newest">Newest first</option>
+          <option value="name">Name</option>
+          <option value="type">Type</option>
+        </select>
+      </div>
+      <ul id="savedList" class="saved-list"></ul>
+      <p id="savedEmpty" class="history-empty">Codes you save show up here. They stay in this browser.</p>
+    </section>
 
     <!-- Full width: recent history -->
     <section class="history create-only" aria-labelledby="historyHeading">
@@ -708,6 +733,22 @@
   <footer class="footer">Everything runs in your browser. Nothing you type is uploaded.</footer>
 
   <!-- Print WiFi card: options and a preview. The card is never saved. -->
+  <!-- Naming a saved code (save and rename). Never the browser's own prompt. -->
+  <dialog id="nameDialog" class="card-dialog name-dialog" aria-labelledby="nameDialogTitle">
+    <form method="dialog" class="card-dialog-form">
+      <h2 id="nameDialogTitle">Save code</h2>
+      <div class="field">
+        <label for="codeName">Name</label>
+        <input id="codeName" type="text" maxlength="100" autocomplete="off" required>
+      </div>
+      <p id="nameDialogNote" class="field-help"></p>
+      <div class="card-actions">
+        <button id="nameDialogOk" type="submit" value="ok" class="btn primary">Save</button>
+        <button type="submit" value="cancel" class="btn" formnovalidate>Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="cardDialog" class="card-dialog" aria-labelledby="cardDialogTitle">
     <form method="dialog" class="card-dialog-form">
       <h2 id="cardDialogTitle">Print a WiFi card</h2>

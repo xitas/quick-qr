@@ -66,6 +66,7 @@
     btnWebp: $('#downloadWebp'),
     btnPdf: $('#downloadPdf'),
     btnCopySvg: $('#copySvg'),
+    btnSave: $('#saveCode'),
     fileName: $('#fileName'),
     printSizeFields: $('#printSizeFields'),
     printSize: $('#printSize'),
@@ -215,7 +216,7 @@
    * 5. Live preview: validate → build → draw
    * ------------------------------------------------------------ */
   function setActionsEnabled(enabled) {
-    [els.btnPng, els.btnJpeg, els.btnWebp, els.btnSvg, els.btnPdf, els.btnCopy, els.btnCopySvg].forEach((b) => { b.disabled = !enabled; });
+    [els.btnPng, els.btnJpeg, els.btnWebp, els.btnSvg, els.btnPdf, els.btnCopy, els.btnCopySvg, els.btnSave].forEach((b) => { b.disabled = !enabled; });
   }
 
   function render({ fromHistory = false } = {}) {
@@ -1082,6 +1083,72 @@
     }
   }
 
+  /* ------------------------------------------------------------
+   * 9b. Saved codes (saved-view.js): the current code to save, and opening a
+   *     saved one back into Create mode, logo and all.
+   * ------------------------------------------------------------ */
+  const SAVED_LOGO_PX = 256; // raster logos are kept at most this big
+
+  async function currentCode() {
+    const cur = state.current;
+    if (!cur) return null;
+    let logo = null;
+    if (state.logo) {
+      const { size, pad } = cur.style.logo;
+      let { href, width, height } = state.logo;
+      // Shrink large raster logos before they're stored.
+      if (href.startsWith('data:image/png') && Math.max(width, height) > SAVED_LOGO_PX) {
+        const scale = SAVED_LOGO_PX / Math.max(width, height);
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(width * scale));
+        c.height = Math.max(1, Math.round(height * scale));
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(state.logo.image, 0, 0, c.width, c.height);
+        href = c.toDataURL('image/png');
+        width = c.width;
+        height = c.height;
+      }
+      logo = { href, width, height, size, pad };
+    }
+    return {
+      type: state.type, fields: { ...cur.fields }, summary: cur.summary,
+      fg: state.fg, bg: state.bg, size: state.size, ecl: state.ecl,
+      style: Render.styleDiff(cur.style), logo,
+    };
+  }
+
+  async function openRecord(record) {
+    Reader.setMode('create');
+    saveHistoryLater.cancel();
+    showTab(record.type);
+    writeFields(record.type, record.fields);
+    // The saved logo, or none.
+    if (record.logo) {
+      try {
+        const image = await loadImage(record.logo.href);
+        state.logo = { href: record.logo.href, image, width: record.logo.width, height: record.logo.height };
+        els.logoSize.value = String(record.logo.size * 100);
+        radiosNamed('logoPad').forEach((r) => { r.checked = r.value === record.logo.pad; });
+      } catch {
+        state.logo = null;
+      }
+    } else {
+      state.logo = null;
+    }
+    state.eclBeforeLogo = null;
+    showLogo();
+    logoNote('');
+    writeCustomization({ fg: record.fg, bg: record.bg, size: record.size, ecl: record.ecl, style: record.style });
+    renderDebounced.cancel();
+    render({ fromHistory: true });
+    announce(`Opened “${record.name}”`);
+    if (record.passwordOmitted) {
+      showFormMessage({ status: 'empty', field: 'password', message: 'The password wasn’t saved. Type it again.' });
+      els.wifiPassword.focus();
+    }
+  }
+
   // From Read mode: make a code from what was read. The fields come from
   // QrParse, so building them gives the same payload. A WiFi password is filled
   // in, but history still leaves it out unless the user turned that option on.
@@ -1120,6 +1187,7 @@
   Reader.init({ onCreateFrom: createFrom });
   // Batch mode uses Create mode's style, size and error correction.
   BatchView.init({ getLook: () => ({ style: currentStyle(), size: state.size, ecl: state.ecl }) });
+  SavedView.init({ getCode: currentCode, openRecord, rememberWifi: () => Store.rememberWifiPasswords() });
   // The WiFi card uses the code as it is now (password included: the card is
   // for guests and is never saved).
   PrintCard.init({

@@ -68,6 +68,18 @@ const STATES = {
     await expect(page.locator('#logoWarning')).not.toBeEmpty();
     await expect(page.locator('#quietWarning')).not.toBeEmpty();
   },
+  'saved: a list and the Undo note': async (page) => {
+    for (const [text, name] of [['https://example.com/a', 'First'], ['https://example.com/b', 'Second']]) {
+      await page.locator('#text-content').fill(text);
+      await page.waitForTimeout(350);
+      await page.locator('#saveCode').click();
+      await page.locator('#codeName').fill(name);
+      await page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(page.locator('#savedNote')).toHaveText(`Saved “${name}”.`);
+    }
+    await page.getByRole('button', { name: 'Delete “First”' }).click();
+    await expect(page.locator('#savedNote')).toContainText('Undo');
+  },
   'batch: preview with an invalid row': async (page) => {
     await page.getByRole('radio', { name: 'Batch' }).check();
     await page.locator('#batchText').fill('ssid,password\nOffice,secret123\n,missing-name\nLab,lab-pass-1\n');
