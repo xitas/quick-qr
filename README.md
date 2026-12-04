@@ -13,7 +13,8 @@ A simple QR code generator that runs entirely in your browser. Nothing you type 
 - **QR types:** text or URL, WiFi, phone, email, contact card (with job title, website, address and note), SMS, location and calendar event
 - **Printable WiFi card:** business card, A6 or a full page, one per page or several with cut lines. It always prints black on white, can show the password in an easy-to-read font, and is never saved
 - **Capacity meter:** shows how full the code is, its version and its number of modules
-- **Export:** download as PNG or SVG, or copy the image to the clipboard
+- **Export:** download as PNG, JPEG, WebP, SVG or PDF, with a file name made from the content, or copy the image or the SVG code. Choose a print size in cm or inches at 150, 300 or 600 DPI: PNGs carry the resolution, SVGs the physical size, and PDFs (written without libraries, as vector shapes where they can be) get a page of that size with an optional caption
+- **Batch mode:** paste or upload a CSV file (comma, semicolon or tab separated), match its columns to a QR type's fields, check every row, then download up to 1,000 codes as a ZIP of PNG and/or SVG files, or print them several to a page with captions and cut lines. The data never leaves your device and is never saved
 - **Scan check:** every code is read back after it's drawn, with ✓ when it scans or ⚠ and the likely reason when it doesn't
 - **Read mode:** read a QR code from an image (upload, drag and drop or paste) or with the camera. It shows the contents as plain text, with readable fields for links, WiFi, contacts, email, phone, SMS and locations. Links are never opened automatically, and anything that isn't an http or https link, or that uses lookalike characters, gets a warning. **Create a code from this** opens the matching Create tab with the fields filled in
 - **History:** the last 10 codes are saved in your browser; click one to reload it. WiFi passwords are left out unless you choose to keep them
@@ -52,12 +53,16 @@ assets/
     scan.js                Reads QR codes and checks that drawn codes scan
     contrast.js            Color contrast checks and warnings
     logo.js                Logo file types and SVG logo cleaning
+    export.js              Print sizes, PNG resolution, PDF and ZIP writers, file names
     storage.js             Safe browser storage and the history list
     theme.js               System, light and dark theme switching
     camera.js              Starts and stops the camera for Read mode
     card.js                WiFi card sizes, layout and print checks
     print.js               The Print WiFi card dialog and printing
-    read.js                The Create / Read switch and Read mode
+    read.js                The Create / Read / Batch switch and Read mode
+    batch.js               Batch mode: CSV reading, column matching, row checks, the ZIP
+    batch-view.js          Batch mode's page
+    batch-worker.js        Builds Batch mode's files off the main thread
     app.js                 Page UI: form, tabs, preview, actions, history
   vendor/qrcode-generator/ The QR code library and its license
   vendor/jsqr/             The QR code reader and its license
@@ -80,7 +85,7 @@ npx playwright install     # first time only: download Chromium and Firefox
 npm run test:browser       # browser tests in Chromium and Firefox, including camera tests with a fake camera
 ```
 
-The scan tests build real QR codes, draw them the same way the app does, and read them back with two independent readers ([jsQR](https://github.com/cozmo/jsQR) and [ZXing](https://github.com/Sec-ant/zxing-wasm)). Known bugs are recorded as *todo* tests in Node and as *expected failures* in Playwright. They're listed in the output, but they don't fail the run.
+The scan tests build real QR codes, draw them the same way the app does, and read them back with two independent readers ([jsQR](https://github.com/cozmo/jsQR) and [ZXing](https://github.com/Sec-ant/zxing-wasm)). Exported PDFs are rendered with [pdf.js](https://github.com/mozilla/pdf.js) and ZIP files opened with [fflate](https://github.com/101arrowz/fflate) before reading them back; both are only used by the tests. Known bugs are recorded as *todo* tests in Node and as *expected failures* in Playwright. They're listed in the output, but they don't fail the run.
 
 To run the browser tests on Linux, as CI does, use the official Playwright Docker image. Its version must match `@playwright/test` in `package.json`:
 
