@@ -101,7 +101,8 @@ function sizeSweep(title, sizes, lengths) {
         const qr = Render.createQr(payload, 'M');
         const size = Render.sizeForModule(qr.getModuleCount());
         assert.ok(Render.layout(qr.getModuleCount(), size).module >= 3);
-        await assertScans(payload, { size, svg: false });
+        // Both the PNG and the SVG (the SVG lines its modules up with whole pixels too).
+        await assertScans(payload, { size });
       }
     });
 

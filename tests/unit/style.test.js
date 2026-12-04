@@ -9,25 +9,39 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createCanvas } = require('@napi-rs/canvas');
 const { Render } = require('../helpers/app.js');
+const { decodeBoth, svgToPixels } = require('../helpers/pixels.js');
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 // Recorded from the drawing code before styles were added. Never regenerate it.
 const RECORDED = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'default-style-output.json'), 'utf8'));
 
-describe('the default style draws exactly what it did before styles', () => {
+// The PNG is byte for byte what it was. The SVG has the same path, but its
+// viewBox now lines its modules up with whole pixels, as the PNG does (dense
+// codes at the smallest size didn't scan with the old one).
+describe('the default style draws what it did before styles', () => {
   for (const c of RECORDED) {
     const name = `${c.payload.slice(0, 20)} ${c.ecl} ${c.size}px ${c.fg}/${c.bg}`;
     test(name, () => {
       const qr = Render.createQr(c.payload, c.ecl);
+      const n = qr.getModuleCount();
+      let d = '';
+      for (let r = 0; r < n; r++) for (let col = 0; col < n; col++) if (qr.isDark(r, col)) d += `M${col + 4} ${r + 4}h1v1h-1z`;
       for (const style of [{ fg: c.fg, bg: c.bg }, { ...Render.DEFAULT_STYLE, fg: c.fg, bg: c.bg }]) {
-        assert.equal(sha(Render.buildSvg(qr, c.size, style)), c.svg, 'SVG bytes');
+        const svg = Render.buildSvg(qr, c.size, style);
+        assert.ok(svg.includes(`<path d="${d}" fill="${c.fg}"/>`), 'the same squares in the same order');
+        assert.match(svg, /shape-rendering="crispEdges"/);
+        if (c.box.even) {
+          const [vx, , vw] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+          assert.ok(Math.abs(vw * c.box.module - c.size) < 1e-4, 'the viewBox spans the image in whole-pixel modules');
+          assert.ok(Math.abs((4 - vx) * c.box.module - c.box.offset) < 1e-3, 'the code starts where the PNG has it');
+        }
         const canvas = createCanvas(1, 1);
         assert.deepEqual({ ...Render.drawToCanvas(canvas, qr, c.size, style) }, c.box);
         const pixels = canvas.getContext('2d').getImageData(0, 0, c.size, c.size).data;
         assert.equal(sha(Buffer.from(pixels.buffer)), c.pixels, 'PNG pixels');
       }
       // The older (fg, bg) arguments still work.
-      assert.equal(sha(Render.buildSvg(qr, c.size, c.fg, c.bg)), c.svg);
+      assert.equal(Render.buildSvg(qr, c.size, c.fg, c.bg), Render.buildSvg(qr, c.size, { fg: c.fg, bg: c.bg }));
     });
   }
 });
@@ -89,18 +103,27 @@ describe('the drawing plan', () => {
       const t = 21 + quiet * 2;
       const box = Render.layout(21, 300, quiet);
       assert.equal(box.module, Math.floor(300 / t));
-      if (quiet === 4) {
-        assert.match(svg, new RegExp(`viewBox="0 0 ${t} ${t}"`)); // the default style, as always
-      } else {
-        // Styled: the SVG lines up with the PNG's whole-pixel layout.
-        const [vx, , vw] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
-        assert.ok(Math.abs(vw * box.module - 300) < 1e-4);
-        assert.ok(Math.abs((quiet - vx) * box.module - box.offset) < 1e-3);
-      }
+      // The SVG lines up with the PNG's whole-pixel layout.
+      const [vx, , vw] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+      assert.ok(Math.abs(vw * box.module - 300) < 1e-4);
+      assert.ok(Math.abs((quiet - vx) * box.module - box.offset) < 1e-3);
+      assert.ok(t > 0);
       const canvas = createCanvas(1, 1);
       assert.deepEqual({ ...Render.drawToCanvas(canvas, qr, 300, { quiet }) }, { ...box });
     }
     assert.equal(Render.sizeForModule(21, 3, 0), 128);
     assert.equal(Render.sizeForModule(177, 3, 0), 544); // 177 × 3 = 531 → 544
+  });
+});
+
+describe('the plain SVG at the smallest allowed size', () => {
+  test('dense default codes scan from the SVG with both readers (versions 13 to 40 used to fail with jsQR)', async () => {
+    for (const len of [330, 800, 1300, 1700, 2000, 2331]) {
+      const payload = 'https://example.com/?q=' + 'ab1'.repeat(len).slice(0, len - 23);
+      const qr = Render.createQr(payload, 'M');
+      const size = Render.sizeForModule(qr.getModuleCount());
+      const d = await decodeBoth(svgToPixels(Render.buildSvg(qr, size, '#000000', '#ffffff'), size));
+      assert.deepEqual(d, { jsqr: payload, zxing: payload }, `version ${Render.versionOf(qr.getModuleCount())} at ${size} px`);
+    }
   });
 });

@@ -43,8 +43,15 @@ describe('SVG', () => {
 
   test('size, viewBox and the 4-module quiet zone', () => {
     const total = n + QZ * 2;
-    assert.match(svg, new RegExp(`<svg [^>]*width="300" height="300" viewBox="0 0 ${total} ${total}"`));
-    assert.match(svg, new RegExp(`<rect width="${total}" height="${total}" fill="#fedcba"/>`));
+    // The viewBox lines the modules up with whole pixels, as in the PNG, and
+    // the background covers all of it.
+    const box = Render.layout(n, 300);
+    const [vx, vy, vw, vh] = svg.match(/<svg [^>]*width="300" height="300" viewBox="([^"]+)"/)[1].split(' ').map(Number);
+    assert.equal(vx, vy);
+    assert.equal(vw, vh);
+    assert.ok(Math.abs(vw * box.module - 300) < 1e-4);
+    assert.ok(vx <= 0 && vx + vw >= total, 'the full quiet zone is inside the image');
+    assert.match(svg, new RegExp(`<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#fedcba"/>`));
     const cells = [...svg.matchAll(/M(\d+) (\d+)h1v1h-1z/g)].map((m) => [Number(m[1]), Number(m[2])]);
     assert.ok(cells.length > 0);
     for (const [x, y] of cells) {
@@ -62,7 +69,8 @@ describe('SVG', () => {
 
   test('stays vector at any size (the viewBox is in modules, not pixels)', () => {
     const big = Render.buildSvg(qr, 1000, '#000000', '#ffffff');
-    assert.equal(big.replace(/width="1000" height="1000"/, ''), svg.replace(/width="300" height="300"/, '')
+    const strip = (s) => s.replace(/width="\d+" height="\d+" viewBox="[^"]+"/, '').replace(/<rect [^>]+>/, '');
+    assert.equal(strip(big), strip(svg)
       .replace(/#112233/, '#000000').replace(/#fedcba/, '#ffffff'));
   });
 });

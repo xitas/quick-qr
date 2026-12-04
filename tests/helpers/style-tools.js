@@ -35,13 +35,13 @@ const lum = (d, i) => 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
 
 const isDefaultLook = (style) => Object.keys(Render.styleDiff(style)).length === 0;
 
-// Where the modules are in an output. The PNG and every styled SVG use
-// Render.layout; the default style's SVG keeps its plain viewBox (the code
-// plus its quiet zone, scaled to the size), as it always had.
+// Where the modules are in an output. The PNG and the SVG both use
+// Render.layout; only codes too dense for 1 px modules give the SVG a plain
+// viewBox (the code plus its quiet zone, scaled to the size).
 function moduleBox(n, size, style, { svg = false } = {}) {
   const s = Render.normalizeStyle(style);
   const box = Render.layout(n, size, s.quiet);
-  if (svg && (isDefaultLook(s) || !box.even)) {
+  if (svg && !box.even) {
     const module = size / (n + s.quiet * 2);
     return { module, offset: s.quiet * module };
   }

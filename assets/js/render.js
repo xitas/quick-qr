@@ -554,8 +554,6 @@ var Render = (() => {
   }
 
   const isShaped = (p) => p.layers.some((layer) => layer.shapes.length);
-  // The look from before styles existed: any colors, everything else default.
-  const isDefaultLook = (style) => Object.keys(styleDiff(style)).length === 0 && !normalizeStyle(style).logo;
 
   // A layer as one SVG path. Squares only: absolute squares, exactly as before
   // styles existed. With shapes: everything chained with relative moves.
@@ -641,13 +639,13 @@ var Render = (() => {
   function buildSvg(qr, size, styleOrFg, bg) {
     const p = plan(qr, styleFrom(styleOrFg, bg));
     const shaped = isShaped(p);
-    // Styled codes line their modules up with whole pixels at the SVG's own
-    // size, exactly as the PNG does (layout() above), so the two match: modules
-    // on fractional pixels blur and can stop dense codes scanning. The default
-    // style keeps the plain viewBox it always had, so its SVG is unchanged.
+    // The modules line up with whole pixels at the SVG's own size, exactly as
+    // in the PNG (layout() above), so the two match. Modules on fractional
+    // pixels blur, and dense codes at the smallest allowed size then didn't
+    // scan. Only codes too dense for 1 px modules keep the plain viewBox.
     const box = layout(p.count, size, p.quiet);
     let view = [0, 0, p.total, p.total];
-    if (!isDefaultLook(p.style) && box.even) {
+    if (box.even) {
       const start = p.quiet - box.offset / box.module;
       view = [start, start, size / box.module, size / box.module];
     }

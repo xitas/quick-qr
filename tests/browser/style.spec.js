@@ -52,7 +52,7 @@ function oldDrawing({ payload, ecl, size, fg, bg }) {
 }
 
 test.describe('the default style', () => {
-  test('PNG and SVG downloads are byte-identical to before styles existed', async ({ page }, testInfo) => {
+  test('the PNG download is byte-identical to before styles existed, and the SVG has the same squares', async ({ page }, testInfo) => {
     await openApp(page);
     await fillSample(page, 'wifi');
     await page.locator('#fgColor').evaluate((el) => { el.value = '#1a3d7c'; el.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -63,9 +63,11 @@ test.describe('the default style', () => {
     await saveDownload(page, '#downloadPng', pngPath);
     expect(fs.readFileSync(pngPath).toString('base64')).toBe(ref.png);
 
+    // The SVG's viewBox now lines the modules up with whole pixels; the squares are the same.
     const svgPath = testInfo.outputPath('code.svg');
     await saveDownload(page, '#downloadSvg', svgPath);
-    expect(fs.readFileSync(svgPath, 'utf8')).toBe(ref.svg);
+    const pathOf = (svg) => svg.match(/<path d="[^"]+" fill="[^"]+"\/>/)[0];
+    expect(pathOf(fs.readFileSync(svgPath, 'utf8'))).toBe(pathOf(ref.svg));
   });
 
   test('history entries saved before styles existed load with today’s look', async ({ page }) => {
