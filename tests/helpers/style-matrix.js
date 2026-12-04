@@ -5,7 +5,8 @@
 //
 // The rule: a combination either scans with both readers in both outputs, or
 // the app prevents it (a logo larger than the level allows, or any logo at L)
-// or warns about it (a corner frame and center that don't match).
+// or warns about it (a corner frame and center that don't match, or dots with
+// rounded corners and a logo on a small code).
 'use strict';
 
 const { test, before } = require('node:test');
@@ -76,12 +77,14 @@ function runMatrix(title, { count = Infinity, size = 512, payloads = PAYLOADS } 
       // Logos are never larger than the level allows (and there are none at L).
       if (combo.logo) assert.ok(combo.logo <= Render.maxLogoSize(combo.ecl), describeCombo(combo));
       const warned = !!Render.eyeWarning(style);
+      const count = (payload) => Render.createQr(payload, combo.ecl).getModuleCount();
       for (const payload of payloads) {
         const failed = failedReads(await decodeOutputs(Render.createQr(payload, combo.ecl), size, style), payload);
         reads += 4;
         if (!failed.length) continue;
-        if (warned) {
-          const key = `${combo.eyeFrame} frame with ${combo.eyeBall} center`;
+        const logoWarned = !!Render.logoWarning(style, count(payload));
+        if (warned || logoWarned) {
+          const key = warned ? `${combo.eyeFrame} frame with ${combo.eyeBall} center` : 'dots, rounded corners and a logo on a small code';
           warnedFailures.set(key, (warnedFailures.get(key) || 0) + 1);
         } else {
           unexpected.push(`${describeCombo(combo)} (${payload.length} chars, ${style.logo ? style.logo.pad + ' pad' : 'no logo'}): ${failed.join(', ')}`);

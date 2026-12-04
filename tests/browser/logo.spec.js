@@ -208,3 +208,17 @@ test('a new logo starts at 20% whatever the level was before', async ({ page }) 
   await expect(page.locator('#logoSizeOutput')).toHaveText('20%');
   await expect(page.locator('#logoSize')).toHaveValue('20');
 });
+
+test('dots with rounded corners and a logo on a small code show a warning', async ({ page }) => {
+  await openApp(page);
+  await fillSample(page, 'phone');
+  await page.locator('label[for="modules-dots"]').click();
+  await page.locator('label[for="eyeFrame-rounded"]').click();
+  await page.locator('label[for="eyeBall-rounded"]').click();
+  await expect(page.locator('#logoWarning')).toBeEmpty();
+  await page.locator('#logoFile').setInputFiles(await pngLogo(page));
+  await expect(page.locator('#logoWarning')).toHaveText('On a code this small, dots with rounded corners and a logo are hard for some scanners to read. Use square or circle corners, or another module shape.');
+  await page.locator('label[for="eyeFrame-circle"]').click();
+  await page.locator('label[for="eyeBall-circle"]').click();
+  await expect(page.locator('#logoWarning')).toBeEmpty();
+});

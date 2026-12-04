@@ -102,6 +102,7 @@
     logoSizeHelp: $('#logoSizeHelp'),
     scanFix: $('#scanFix'),
     presets: $('#presets'),
+    logoWarning: $('#logoWarning'),
     eclL: $('#ecl-L'),
   };
 
@@ -236,6 +237,7 @@
         : 'Your QR code will appear here';
       els.sizeNote.textContent = '';
       els.capacity.hidden = true;
+      setText(els.logoWarning, '');
       showDensity(false);
       checkLater.cancel();
       showScanCheck(null);
@@ -250,6 +252,7 @@
     const perModule = box.even ? `${box.module} px per module` : 'modules under 1 px';
     els.sizeNote.textContent = `${state.size} × ${state.size} px · ${perModule}`;
     showCapacity(res.payload, n);
+    setText(els.logoWarning, Render.logoWarning(style, n));
     showDensity(box.module < Render.MIN_SCAN_MODULE, Render.sizeForModule(n, Render.MIN_SCAN_MODULE, style.quiet));
     state.current = { qr, payload: res.payload, summary: res.summary, fields, box, style };
     els.scanCheck.setAttribute('aria-busy', 'true');

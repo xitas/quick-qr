@@ -155,3 +155,22 @@ describe('history and the scan check', () => {
     assert.equal(Scan.verdict({ decoded: 'x', payload: 'x', logo: 'H' }).status, 'ok');
   });
 });
+
+describe('dots, rounded corners and a logo on a small code', () => {
+  const base = { href: 'data:image/png;base64,iVBORw0KGgo=', width: 10, height: 10, size: 0.1, pad: 'square' };
+  const warn = (style, count) => Render.logoWarning(style, count);
+
+  test('gets a warning, because some scanners can’t find it whatever the logo size', () => {
+    const text = 'On a code this small, dots with rounded corners and a logo are hard for some scanners to read. Use square or circle corners, or another module shape.';
+    assert.equal(warn({ modules: 'dots', eyeFrame: 'rounded', eyeBall: 'rounded', logo: base }, 25), text);
+    assert.equal(warn({ modules: 'dots', eyeFrame: 'square', eyeBall: 'rounded', logo: base }, 29), text);
+    assert.equal(warn({ modules: 'dots', eyeFrame: 'rounded', eyeBall: 'circle', logo: base }, 33), text); // version 4
+  });
+
+  test('anything else doesn’t', () => {
+    assert.equal(warn({ modules: 'dots', eyeFrame: 'rounded', eyeBall: 'rounded' }, 25), ''); // no logo
+    assert.equal(warn({ modules: 'dots', eyeFrame: 'circle', eyeBall: 'circle', logo: base }, 25), '');
+    assert.equal(warn({ modules: 'rounded', eyeFrame: 'rounded', eyeBall: 'rounded', logo: base }, 25), '');
+    assert.equal(warn({ modules: 'dots', eyeFrame: 'rounded', eyeBall: 'rounded', logo: base }, 37), ''); // version 5
+  });
+});

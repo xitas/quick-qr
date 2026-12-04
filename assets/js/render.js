@@ -159,6 +159,18 @@ var Render = (() => {
     return { box, pad: { shape: logo.pad, x: c - padSide / 2, y: c - padSide / 2, side: padSide } };
   }
 
+  // Measured by the scan matrix (tests/slow): on small codes, dots with a
+  // rounded corner frame or center plus a logo can stop some scanners finding
+  // the code, at any logo size, so it gets a warning. Version 4 and under (the
+  // matrix's small code is version 2 or 3; one more version for margin).
+  const LOGO_DOTS_MAX_VERSION = 4;
+  function logoWarning(styleInput, count) {
+    const s = normalizeStyle(styleInput);
+    if (!s.logo || s.modules !== 'dots' || versionOf(count) > LOGO_DOTS_MAX_VERSION) return '';
+    if (s.eyeFrame !== 'rounded' && s.eyeBall !== 'rounded') return '';
+    return 'On a code this small, dots with rounded corners and a logo are hard for some scanners to read. Use square or circle corners, or another module shape.';
+  }
+
   // Is a point inside the pad? (Points in module units within the code.)
   function inPad(pad, px, py) {
     const half = pad.side / 2;
@@ -678,7 +690,7 @@ var Render = (() => {
   return {
     QUIET_ZONE, MAX_QUIET, MIN_SCAN_MODULE, MODULE_SHAPES, EYE_FRAMES, EYE_BALLS, LOGO_PADS, MIN_LOGO, MAX_LOGO, DEFAULT_LOGO, LOGO_LIMITS, FINDER, ALIGNMENT, TIMING, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY, DEFAULT_STYLE,
     setupLibrary, createQr, utf8Length, versionOf, capacity, tooMuchDataMessage,
-    PRESETS, presetOf, normalizeStyle, styleDiff, maxLogoSize, logoPlacement, eyeWarning, EYE_MATCHES, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
+    PRESETS, presetOf, normalizeStyle, styleDiff, maxLogoSize, logoWarning, logoPlacement, eyeWarning, EYE_MATCHES, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
   };
 })();
 
