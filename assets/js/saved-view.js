@@ -197,6 +197,46 @@ var SavedView = (() => {
     });
   }
 
+  /* ------------------------------------------------------------
+   * Export and import (.json). An imported file is untrusted: every record
+   * is checked again (Library.parseImport) and SVG logos are cleaned again.
+   * ------------------------------------------------------------ */
+  const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
+
+  function exportLibrary() {
+    if (!records.length) { note('There are no saved codes to export yet.', 'info'); return; }
+    const remember = hooks.rememberWifi();
+    const json = Library.exportJson(records, { rememberWifiPasswords: remember });
+    const d = new Date();
+    const pad = (v) => String(v).padStart(2, '0');
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `quick-qr-library-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.json`;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const count = `${records.length} code${records.length === 1 ? '' : 's'}`;
+    const hasWifi = records.some((r) => r.type === 'wifi');
+    note(remember && hasWifi
+      ? `Exported ${count}. This file includes WiFi passwords: keep it private.`
+      : `Exported ${count}.${hasWifi ? ' WiFi passwords aren’t included.' : ''}`, remember && hasWifi ? 'warn' : 'ok');
+  }
+
+  async function importLibrary(file) {
+    if (file.size > MAX_IMPORT_BYTES) { note('That file is over 20 MB, too large for a library.', 'error'); return; }
+    const parsed = Library.parseImport(await file.text(), { rememberWifiPasswords: hooks.rememberWifi() });
+    if (parsed.error) { note(parsed.error, 'error'); return; }
+    const { added, duplicates } = Library.merge(records, parsed.records);
+    if (added.length) await LibraryDB.putMany(added);
+    await refresh();
+    const parts = [`Imported ${added.length} code${added.length === 1 ? '' : 's'}.`];
+    if (parsed.skipped) parts.push(`Skipped ${parsed.skipped} that ${parsed.skipped === 1 ? 'wasn’t' : 'weren’t'} valid.`);
+    if (duplicates) parts.push(`${duplicates} ${duplicates === 1 ? 'was' : 'were'} already saved.`);
+    note(parts.join(' '), parsed.skipped ? 'warn' : 'ok');
+  }
+
   function init(options) {
     hooks = options;
     els = {
@@ -213,6 +253,14 @@ var SavedView = (() => {
       nameInput: $('#codeName'),
     };
     els.save.addEventListener('click', save);
+    const file = $('#savedImportFile');
+    $('#savedExport').addEventListener('click', exportLibrary);
+    $('#savedImport').addEventListener('click', () => file.click());
+    file.addEventListener('change', () => {
+      const f = file.files[0];
+      file.value = '';
+      if (f) importLibrary(f);
+    });
     els.search.addEventListener('input', render);
     els.sort.addEventListener('change', render);
     refresh();

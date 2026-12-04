@@ -704,6 +704,11 @@
     <section class="saved create-only" aria-labelledby="savedHeading">
       <div class="history-head">
         <h2 id="savedHeading">Saved</h2>
+        <div class="saved-tools">
+          <button id="savedExport" type="button" class="link-btn">Export</button>
+          <button id="savedImport" type="button" class="link-btn">Import</button>
+          <input id="savedImportFile" type="file" accept=".json,application/json" hidden>
+        </div>
       </div>
       <p id="savedNote" class="message" data-kind="info" role="status" aria-live="polite"></p>
       <div class="saved-controls">

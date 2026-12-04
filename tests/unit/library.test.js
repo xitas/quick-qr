@@ -156,3 +156,81 @@ describe('copies, search and sort', () => {
 
 void QrTypes;
 void Render;
+
+describe('library export and import', () => {
+  const wifi = good({ id: 'w', name: 'Office', type: 'wifi', fields: { ssid: 'Office', security: 'WPA', password: 'hunter2pass', hidden: false } });
+  const text = good({ id: 't', name: 'Menu' });
+
+  test('the file says what it is and whether passwords are in it; they aren’t by default', () => {
+    const off = JSON.parse(Library.exportJson([wifi, text].map((r) => Library.check(r, { rememberWifiPasswords: true }))));
+    assert.equal(off.format, 'quick-qr-library');
+    assert.equal(off.version, 1);
+    assert.equal(off.includesWifiPasswords, false);
+    assert.equal(off.note, 'WiFi passwords are not included.');
+    assert.doesNotMatch(JSON.stringify(off), /hunter2pass/);
+    const on = JSON.parse(Library.exportJson([Library.check(wifi, { rememberWifiPasswords: true })], { rememberWifiPasswords: true }));
+    assert.equal(on.includesWifiPasswords, true);
+    assert.equal(on.note, 'This file includes WiFi passwords. Keep it private.');
+    assert.match(JSON.stringify(on), /hunter2pass/);
+  });
+
+  test('export then import gives the same codes back', () => {
+    const records = [Library.check(text), Library.check(good({ id: 'p', name: 'Phone', type: 'phone', fields: { phone: '+1 555 0100' }, style: { modules: 'rounded' } }))];
+    const back = Library.parseImport(Library.exportJson(records));
+    assert.equal(back.skipped, 0);
+    assert.deepEqual(back.records, records);
+  });
+
+  test('files that aren’t libraries are refused with a message', () => {
+    assert.match(Library.parseImport('not json').error, /isn’t valid JSON/);
+    assert.match(Library.parseImport('{"codes": []}').error, /isn’t a Quick QR library/);
+    assert.match(Library.parseImport('[]').error, /isn’t a Quick QR library/);
+    assert.match(Library.parseImport('{"format":"quick-qr-library","version":99,"codes":[]}').error, /newer version/);
+    assert.deepEqual(Library.parseImport('﻿{"format":"quick-qr-library","version":1,"codes":[]}'), { records: [], skipped: 0 });
+  });
+
+  test('a hostile file: invalid codes are skipped and counted, the rest are checked and cleaned', () => {
+    const evilSvg = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4"><script>alert(1)</script><rect width="4" height="4"/></svg>').toString('base64');
+    const file = JSON.stringify({
+      format: 'quick-qr-library', version: 1,
+      codes: [
+        good({ id: 'ok' }),
+        good({ type: 'constructor' }),
+        good({ type: '__proto__' }),
+        { ...good(), fields: 'x' },
+        'just a string',
+        null,
+        good({ fields: { content: '' } }),
+        good({ id: 'logo', logo: { href: evilSvg, width: 4, height: 4, size: 5, pad: 'star' }, name: '<img src=x onerror=alert(1)>' }),
+        good({ id: 'remote', logo: { href: 'https://evil.example/l.png', width: 1, height: 1 } }),
+        good({ id: 'pw', type: 'wifi', fields: { ssid: 'Lab', security: 'WPA', password: 'hunter2pass' } }),
+      ],
+    });
+    const { records, skipped } = Library.parseImport(file);
+    assert.equal(skipped, 6);
+    assert.deepEqual(records.map((r) => r.id), ['ok', 'logo', 'remote', 'pw']);
+    const logo = records[1].logo;
+    assert.doesNotMatch(Buffer.from(logo.href.split(',')[1], 'base64').toString(), /script/);
+    assert.equal(logo.size, Render.MAX_LOGO);
+    assert.equal(logo.pad, 'square');
+    assert.equal(records[1].name, '<img src=x onerror=alert(1)>'); // kept as text; the page never inserts it as HTML
+    assert.equal(records[2].logo, null);
+    assert.equal(records[3].fields.password, '');
+    assert.equal(records[3].passwordOmitted, true);
+  });
+
+  test('merging skips exact duplicates and gives clashing ids new ones', () => {
+    const existing = [Library.check(text)];
+    const incoming = [
+      Library.check(text),                                    // the same code: skipped
+      Library.check(good({ id: 't', name: 'Menu (2)' })),     // a different name, same id: kept with a new id
+      Library.check(good({ id: 'x', name: 'Other', fields: { content: 'https://example.com/other' } })),
+      Library.check(good({ id: 'y', name: 'Other', fields: { content: 'https://example.com/other' } })), // a duplicate within the file
+    ];
+    const { added, duplicates } = Library.merge(existing, incoming);
+    assert.equal(duplicates, 2);
+    assert.deepEqual(added.map((r) => r.name), ['Menu (2)', 'Other']);
+    assert.notEqual(added[0].id, 't');
+    assert.equal(added[1].id, 'x');
+  });
+});

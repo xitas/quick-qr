@@ -181,3 +181,90 @@ test.describe('Saved codes', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('exporting and importing the library', () => {
+  const fs = require('node:fs');
+  const { saveDownload } = require('./helpers.js');
+
+  test('export, then import into a fresh browser; importing again skips the duplicates', async ({ page, browser }, testInfo) => {
+    await openApp(page);
+    await makeText(page, 'https://example.com/one');
+    await saveAs(page, 'One');
+    await page.locator('#tab-wifi').click();
+    await page.locator('#wifi-ssid').fill('Office');
+    await page.locator('#wifi-password').fill('correct-horse-9');
+    await page.waitForTimeout(350);
+    await saveAs(page, 'Office WiFi');
+    const file = testInfo.outputPath('library.json');
+    const dl = await saveDownload(page, '#savedExport', file);
+    expect(dl.suggestedFilename()).toMatch(/^quick-qr-library-\d{4}-\d\d-\d\d\.json$/);
+    await expect(page.locator('#savedNote')).toHaveText('Exported 2 codes. WiFi passwords aren’t included.');
+    const json = fs.readFileSync(file, 'utf8');
+    expect(json).not.toContain('correct-horse-9');
+    expect(JSON.parse(json).note).toBe('WiFi passwords are not included.');
+
+    const context = await browser.newContext();
+    const fresh = await context.newPage();
+    await openApp(fresh);
+    await fresh.locator('#savedImportFile').setInputFiles(file);
+    await expect(fresh.locator('#savedNote')).toHaveText('Imported 2 codes.');
+    expect(await names(fresh)).toEqual(['Office WiFi', 'One']);
+    await fresh.locator('#savedImportFile').setInputFiles(file);
+    await expect(fresh.locator('#savedNote')).toHaveText('Imported 0 codes. 2 were already saved.');
+    await expect(fresh.locator('#savedList li')).toHaveCount(2);
+    await context.close();
+  });
+
+  test('with “Remember WiFi passwords” on, the export includes them and says so', async ({ page }, testInfo) => {
+    await openApp(page);
+    await page.locator('#tab-wifi').click();
+    await page.getByRole('checkbox', { name: 'Remember WiFi passwords in history' }).check();
+    await page.locator('#wifi-ssid').fill('Office');
+    await page.locator('#wifi-password').fill('correct-horse-9');
+    await page.waitForTimeout(350);
+    await saveAs(page, 'Office');
+    const file = testInfo.outputPath('with-passwords.json');
+    await saveDownload(page, '#savedExport', file);
+    await expect(page.locator('#savedNote')).toHaveText('Exported 1 code. This file includes WiFi passwords: keep it private.');
+    expect(fs.readFileSync(file, 'utf8')).toContain('correct-horse-9');
+  });
+
+  test('a hostile file: bad values are skipped and counted, a malicious SVG logo is cleaned, nothing runs', async ({ page }) => {
+    const dialogs = [];
+    page.on('dialog', (d) => { dialogs.push(d.message()); d.dismiss(); });
+    const { external, errors } = await openApp(page);
+    const evil = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4" onload="alert(1)"><script>alert(2)</script><image href="https://evil.example/t.png" width="4" height="4"/><rect width="4" height="4" fill="#333"/></svg>').toString('base64');
+    const base = { v: 1, fg: '#000000', bg: '#ffffff', size: 512, ecl: 'H', style: {}, created: 1, updated: 1 };
+    const file = JSON.stringify({
+      format: 'quick-qr-library', version: 1,
+      codes: [
+        { ...base, id: 'a', name: '<img src=x onerror=alert(3)>', type: 'text', fields: { content: 'https://example.com/a' }, logo: { href: `data:image/svg+xml;base64,${evil}`, width: 4, height: 4, size: 0.2, pad: 'circle' } },
+        { ...base, id: 'b', name: 'bad type', type: 'constructor', fields: {} },
+        { ...base, id: 'c', name: 'bad fields', type: 'text', fields: 'x' },
+        { ...base, id: 'd', name: 'empty', type: 'text', fields: { content: '' } },
+        { ...base, id: 'e', name: 'remote logo', type: 'text', fields: { content: 'https://example.com/e' }, logo: { href: 'https://evil.example/l.png', width: 1, height: 1 } },
+        42,
+      ],
+    });
+    await page.locator('#savedImportFile').setInputFiles({ name: 'evil.json', mimeType: 'application/json', buffer: Buffer.from(file) });
+    await expect(page.locator('#savedNote')).toHaveText('Imported 2 codes. Skipped 4 that weren’t valid.');
+    await expect(page.locator('#savedList img[src^="data:image/png"]')).toHaveCount(2); // thumbnails drawn
+    await expect(page.locator('#savedList img[onerror]')).toHaveCount(0);
+    await expect(page.locator('.saved-name').filter({ hasText: '<img src=x onerror=alert(3)>' })).toHaveCount(1);
+    await page.getByRole('button', { name: 'Open “<img src=x onerror=alert(3)>”' }).click();
+    await expect(page.locator('#logoOptions')).toBeVisible();
+    const href = await page.locator('#logoThumb').getAttribute('src');
+    expect(Buffer.from(href.split(',')[1], 'base64').toString()).not.toMatch(/script|onload|evil|<image/);
+    await page.waitForTimeout(500);
+    expect(dialogs).toEqual([]);
+    expect(external).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test('a file that isn’t a library changes nothing', async ({ page }) => {
+    await openApp(page);
+    await page.locator('#savedImportFile').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"hello": "world"}') });
+    await expect(page.locator('#savedNote')).toHaveText('That file isn’t a Quick QR library.');
+    await expect(page.locator('#savedList li')).toHaveCount(0);
+  });
+});
