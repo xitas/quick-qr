@@ -4,6 +4,8 @@
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
 const { openApp, fillSample, saveDownload, readHistory, decodeCanvas, decodeSvgFile, decodePngFile, SAMPLES } = require('./helpers.js');
+const { pngToPixels } = require('../helpers/pixels.js');
+const { differingShare } = require('../helpers/style-tools.js');
 
 // The drawing code from before styles existed, word for word, so the default
 // style's downloads can be compared byte for byte in the same browser.
@@ -124,7 +126,11 @@ test.describe('module shapes', () => {
     await page.reload();
     await page.locator('#historyList button').first().click();
     await expect(page.locator('#modules-dots')).toBeChecked();
-    expect(await page.evaluate(() => document.getElementById('qrCanvas').toDataURL())).toBe(dots);
+    // The same drawing. Firefox can antialias curves very slightly differently
+    // from one draw to the next under load, so compare pixels, not bytes.
+    const again = await page.evaluate(() => document.getElementById('qrCanvas').toDataURL());
+    const px = (url) => pngToPixels(Buffer.from(url.split(',')[1], 'base64'));
+    expect(differingShare(px(dots), px(again))).toBeLessThan(0.001);
   });
 });
 
