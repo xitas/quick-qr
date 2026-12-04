@@ -131,28 +131,54 @@ test.describe('module shapes', () => {
 test.describe('corner eyes', () => {
   const setColor = (page, sel, v) => page.locator(sel).evaluate((el, val) => { el.value = val; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
 
-  test('matching corners scan; mixed ones show the warning; the choice is saved and restored', async ({ page }) => {
+  test('only the centers that scan with the frame are offered; the choice is saved and restored', async ({ page }) => {
     await openApp(page);
     await fillSample(page, 'phone');
     const payload = SAMPLES.phone.payload;
+    const offered = () => page.locator('input[name="eyeBall"]:not(:disabled)').evaluateAll((els) => els.map((e) => e.value));
+    expect(await offered()).toEqual(['square', 'rounded']);
+    await expect(page.locator('label[for="eyeBall-dot"]')).toBeHidden();
+
     await page.locator('label[for="eyeFrame-circle"]').click();
+    expect(await offered()).toEqual(['circle', 'dot']);
+    await expect(page.locator('#eyeBall-circle')).toBeChecked(); // square isn't offered: the nearest is
     await page.locator('label[for="eyeBall-dot"]').click();
-    await expect(page.locator('#eyeWarning')).toBeEmpty();
     await scanCheckSettled(page);
     await expect(page.locator('#scanCheck')).toHaveText('Scans correctly');
     expect(await decodeCanvas(page)).toEqual({ jsqr: payload, zxing: payload });
 
-    await page.locator('label[for="eyeBall-square"]').click();
-    await expect(page.locator('#eyeWarning')).toHaveText('This corner frame and center don’t match, so some scanners can’t find the code. With a Circle frame, use a Circle or Dot center.');
-    await page.locator('label[for="eyeBall-circle"]').click();
-    await expect(page.locator('#eyeWarning')).toBeEmpty();
-    await expect.poll(async () => ((await readHistory(page))[0] || {}).style, { timeout: 5000 }).toEqual({ eyeFrame: 'circle', eyeBall: 'circle' });
+    await page.locator('label[for="eyeFrame-rounded"]').click();
+    expect(await offered()).toEqual(['rounded', 'circle']);
+    await expect(page.locator('#eyeBall-circle')).toBeChecked(); // dot → circle
+    // Arrow keys move only through the offered centers.
+    await page.locator('#eyeBall-circle').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#eyeBall-rounded')).toBeChecked();
+    await expect.poll(async () => ((await readHistory(page))[0] || {}).style, { timeout: 5000 }).toEqual({ eyeFrame: 'rounded', eyeBall: 'rounded' });
 
     await page.reload();
-    await expect(page.locator('#eyeFrame-square')).toBeChecked();
+    await page.locator('#historyList button').first().click();
+    await expect(page.locator('#eyeFrame-rounded')).toBeChecked();
+    await expect(page.locator('#eyeBall-rounded')).toBeChecked();
+  });
+
+  test('an older history entry with a pair that doesn’t scan loads with the nearest one that does', async ({ page }) => {
+    await openApp(page);
+    await page.evaluate(() => {
+      const thumb = document.createElement('canvas');
+      thumb.width = thumb.height = 8;
+      localStorage.setItem('quickqr-history', JSON.stringify([{
+        id: 'old', key: 'k', type: 'text', summary: 'old pair', fields: { content: 'old pair' },
+        fg: '#000000', bg: '#ffffff', size: 512, ecl: 'M', thumb: thumb.toDataURL('image/png'),
+        style: { eyeFrame: 'circle', eyeBall: 'square' },
+      }]));
+    });
+    await page.reload();
     await page.locator('#historyList button').first().click();
     await expect(page.locator('#eyeFrame-circle')).toBeChecked();
     await expect(page.locator('#eyeBall-circle')).toBeChecked();
+    await scanCheckSettled(page);
+    await expect(page.locator('#scanCheck')).toHaveText('Scans correctly');
   });
 
   test('a separate corner color: off by default, used when on, contrast-checked and saved', async ({ page }) => {
@@ -291,7 +317,6 @@ test.describe('presets', () => {
       for (const sel of checks) await expect(page.locator(sel)).toBeChecked();
       await expect(page.locator('#presets [aria-pressed="true"]')).toHaveCount(1);
       await expect(page.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.locator('#eyeWarning')).toBeEmpty();
       await expect(page.locator('#contrastWarning')).toBeEmpty();
       await scanCheckSettled(page);
       await expect(page.locator('#scanCheck')).toHaveText('Scans correctly');

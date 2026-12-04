@@ -71,6 +71,18 @@ var Render = (() => {
   const MODULE_SHAPES = ['square', 'rounded', 'dots', 'connected'];
   const EYE_FRAMES = ['square', 'rounded', 'circle'];
   const EYE_BALLS = ['square', 'rounded', 'circle', 'dot'];
+  // Centers that scan reliably inside each frame (measured by the scan matrix):
+  // scanners find the corners by a 1:1:3:1:1 run of dark and light across,
+  // down and diagonally, and only these pairs keep it in every direction. The
+  // page only offers these, and any other pair (from older saved history) is
+  // changed to the nearest one that scans.
+  const EYE_MATCHES = { square: ['square', 'rounded'], rounded: ['rounded', 'circle'], circle: ['circle', 'dot'] };
+  const NEAREST_BALL = {
+    square: { circle: 'rounded', dot: 'rounded' },
+    rounded: { square: 'rounded', dot: 'circle' },
+    circle: { square: 'circle', rounded: 'circle' },
+  };
+  const eyeBallsFor = (frame) => EYE_MATCHES[EYE_FRAMES.includes(frame) ? frame : 'square'].slice();
   const DEFAULT_STYLE = Object.freeze({
     fg: '#000000',
     bg: '#ffffff',
@@ -96,7 +108,7 @@ var Render = (() => {
       quiet: Number.isInteger(quiet) && quiet >= 0 && quiet <= MAX_QUIET ? quiet : DEFAULT_STYLE.quiet,
       modules: MODULE_SHAPES.includes(s.modules) ? s.modules : DEFAULT_STYLE.modules,
       eyeFrame: EYE_FRAMES.includes(s.eyeFrame) ? s.eyeFrame : DEFAULT_STYLE.eyeFrame,
-      eyeBall: EYE_BALLS.includes(s.eyeBall) ? s.eyeBall : DEFAULT_STYLE.eyeBall,
+      eyeBall: supportedBall(s.eyeFrame, s.eyeBall),
       eyeColor: isHex(s.eyeColor) ? s.eyeColor.toLowerCase() : null,
       gradient: normalizeGradient(s.gradient),
       transparent: s.transparent === true,
@@ -189,6 +201,14 @@ var Render = (() => {
     return true;
   }
   const PAD_ROUNDING = 0.25;
+
+  // The center for a frame: the one asked for if it scans with that frame,
+  // otherwise the nearest one that does.
+  function supportedBall(frame, ball) {
+    const f = EYE_FRAMES.includes(frame) ? frame : DEFAULT_STYLE.eyeFrame;
+    const b = EYE_BALLS.includes(ball) ? ball : DEFAULT_STYLE.eyeBall;
+    return EYE_MATCHES[f].includes(b) ? b : NEAREST_BALL[f][b];
+  }
 
   // A gradient from the foreground color to `to`. Linear ones have an angle in
   // degrees: 0 runs left to right, 90 top to bottom.
@@ -420,20 +440,6 @@ var Render = (() => {
     return PRESETS.find((p) => { const { logo: _l, ...ps } = p.style; return JSON.stringify(ps) === key; }) || null;
   }
 
-  // Centers that scan reliably inside each frame (measured by the scan matrix
-  // in tests/slow). Scanners find the corners by a 1:1:3:1:1 run of dark and
-  // light across, down and diagonally; matching shapes keep that ratio in every
-  // direction, mixed ones break it on the diagonals.
-  const EYE_MATCHES = { square: ['square', 'rounded'], rounded: ['rounded', 'circle'], circle: ['circle', 'dot'] };
-  const EYE_NAMES = { square: 'Square', rounded: 'Rounded', circle: 'Circle', dot: 'Dot' };
-
-  // Warning text for a corner frame and center that don't go together, or ''.
-  function eyeWarning(styleInput) {
-    const s = normalizeStyle(styleInput);
-    if (EYE_MATCHES[s.eyeFrame].includes(s.eyeBall)) return '';
-    const [a, b] = EYE_MATCHES[s.eyeFrame].map((kind) => EYE_NAMES[kind]);
-    return `This corner frame and center don’t match, so some scanners can’t find the code. With a ${EYE_NAMES[s.eyeFrame]} frame, use a ${a} or ${b} center.`;
-  }
 
   /* ------------------------------------------------------------
    * The drawing plan: what to draw, in module units, with the quiet zone
@@ -688,7 +694,7 @@ var Render = (() => {
   return {
     QUIET_ZONE, MAX_QUIET, MIN_SCAN_MODULE, MODULE_SHAPES, EYE_FRAMES, EYE_BALLS, LOGO_PADS, MIN_LOGO, MAX_LOGO, DEFAULT_LOGO, LOGO_LIMITS, FINDER, ALIGNMENT, TIMING, SIZE_STEP, MIN_SIZE, MAX_SIZE, CAPACITY, DEFAULT_STYLE,
     setupLibrary, createQr, utf8Length, versionOf, capacity, tooMuchDataMessage,
-    PRESETS, presetOf, normalizeStyle, styleDiff, maxLogoSize, logoWarning, logoPlacement, eyeWarning, EYE_MATCHES, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
+    PRESETS, presetOf, normalizeStyle, styleDiff, maxLogoSize, logoWarning, logoPlacement, eyeBallsFor, EYE_MATCHES, alignmentCenters, functionPatterns, plan, layout, sizeForModule, drawToCanvas, buildSvg,
   };
 })();
 

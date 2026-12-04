@@ -61,9 +61,11 @@ const STATES = {
     await expect(page.locator('#logoOptions')).toBeVisible();
     await page.locator('label[for="eyeFrame-circle"]').click();
     await page.locator('label[for="fill-linear"]').click();
+    await page.locator('label[for="modules-dots"]').click();
+    await page.locator('label[for="eyeFrame-rounded"]').click();
     await page.getByRole('checkbox', { name: 'Transparent background' }).check();
     await page.locator('#quietRange').evaluate((el) => { el.value = '2'; el.dispatchEvent(new Event('input', { bubbles: true })); });
-    await expect(page.locator('#eyeWarning')).not.toBeEmpty();
+    await expect(page.locator('#logoWarning')).not.toBeEmpty();
     await expect(page.locator('#quietWarning')).not.toBeEmpty();
   },
   'read: camera on': async (page) => {
@@ -96,6 +98,10 @@ const STATES = {
     await expect(page.locator('#readStatus')).toHaveAttribute('data-kind', 'warn', { timeout: 15000 });
   },
 };
+
+// States that set up a lot (a logo and many style options) before checking
+// every element of the page; Firefox can need more than 30 seconds for them.
+const HEAVY = new Set(['style options with a logo and warnings']);
 
 // Switch to Read mode and read a QR code the page draws itself.
 async function readGenerated(page, payload) {
@@ -196,6 +202,7 @@ for (const theme of ['light', 'dark']) {
   test.describe(`${theme} theme`, () => {
     for (const [state, setup] of Object.entries(STATES)) {
       test(`only grays in the interface (${state})`, async ({ page }) => {
+        if (HEAVY.has(state)) test.slow();
         await page.emulateMedia({ colorScheme: theme });
         await openApp(page);
         await setup(page);
@@ -213,6 +220,7 @@ for (const theme of ['light', 'dark']) {
       });
 
       test(`all text meets WCAG AA contrast (${state})`, async ({ page }) => {
+        if (HEAVY.has(state)) test.slow();
         await page.emulateMedia({ colorScheme: theme });
         await openApp(page);
         await setup(page);

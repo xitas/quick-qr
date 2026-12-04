@@ -7,8 +7,8 @@ const assert = require('node:assert/strict');
 const { Render, Contrast, Scan } = require('../helpers/app.js');
 const { pngPixels, svgPixels, wrongModules, differingShare, decodeOutputs, failedReads, moduleBox } = require('../helpers/style-tools.js');
 
-const PAIRS = Render.EYE_FRAMES.flatMap((eyeFrame) => Render.EYE_BALLS.map((eyeBall) => ({ eyeFrame, eyeBall })));
-const isMatched = ({ eyeFrame, eyeBall }) => Render.EYE_MATCHES[eyeFrame].includes(eyeBall);
+// The pairs the page offers: centers that scan with their frame.
+const PAIRS = Render.EYE_FRAMES.flatMap((eyeFrame) => Render.eyeBallsFor(eyeFrame).map((eyeBall) => ({ eyeFrame, eyeBall })));
 
 describe('the eye settings', () => {
   test('defaults, and untrusted values fall back to them', () => {
@@ -21,14 +21,26 @@ describe('the eye settings', () => {
     assert.deepEqual(Render.styleDiff(good), { eyeFrame: 'circle', eyeBall: 'dot', eyeColor: '#aa3300' });
   });
 
-  test('mixed frames and centers get a warning that names the matching centers', () => {
-    for (const pair of PAIRS) {
-      const text = Render.eyeWarning(pair);
-      if (isMatched(pair)) assert.equal(text, '', JSON.stringify(pair));
-      else assert.match(text, /^This corner frame and center don’t match, so some scanners can’t find the code\. With a \w+ frame, use a \w+ or \w+ center\.$/);
+  test('only centers that scan with the frame are kept; others become the nearest that does', () => {
+    assert.deepEqual(Render.eyeBallsFor('square'), ['square', 'rounded']);
+    assert.deepEqual(Render.eyeBallsFor('rounded'), ['rounded', 'circle']);
+    assert.deepEqual(Render.eyeBallsFor('circle'), ['circle', 'dot']);
+    assert.deepEqual(Render.eyeBallsFor('star'), ['square', 'rounded']);
+    const nearest = {
+      'square/circle': 'rounded', 'square/dot': 'rounded',
+      'rounded/square': 'rounded', 'rounded/dot': 'circle',
+      'circle/square': 'circle', 'circle/rounded': 'circle',
+    };
+    for (const eyeFrame of Render.EYE_FRAMES) {
+      for (const eyeBall of Render.EYE_BALLS) {
+        const n = Render.normalizeStyle({ eyeFrame, eyeBall });
+        assert.equal(n.eyeFrame, eyeFrame);
+        assert.equal(n.eyeBall, nearest[`${eyeFrame}/${eyeBall}`] || eyeBall, `${eyeFrame}/${eyeBall}`);
+        assert.ok(Render.eyeBallsFor(eyeFrame).includes(n.eyeBall));
+      }
     }
-    assert.equal(Render.eyeWarning({ eyeFrame: 'circle', eyeBall: 'square' }),
-      'This corner frame and center don’t match, so some scanners can’t find the code. With a Circle frame, use a Circle or Dot center.');
+    // The default frame with an unknown center is the default pair.
+    assert.equal(Render.normalizeStyle({ eyeBall: 'star' }).eyeBall, 'square');
   });
 });
 
@@ -137,7 +149,7 @@ describe('drawing the eyes', () => {
   });
 
   test('matching frames and centers scan from the PNG and the SVG with both readers', async () => {
-    for (const pair of PAIRS.filter(isMatched)) {
+    for (const pair of PAIRS) {
       for (const [payload, ecl, size, modules] of [['https://example.com/a', 'M', 256, 'dots'], ['x'.repeat(400), 'Q', 512, 'connected'], ['WIFI:T:WPA;S:Home;P:secret12;;', 'H', 384, 'rounded']]) {
         const style = { ...pair, modules, eyeColor: '#333333' };
         assert.deepEqual(failedReads(await decodeOutputs(Render.createQr(payload, ecl), size, style), payload), [], `${JSON.stringify(style)} ${ecl}`);
@@ -161,10 +173,4 @@ describe('contrast and the scan check with eye colors', () => {
     assert.deepEqual(Contrast.styleFlags({ fg: '#000000', bg: '#ffffff', eyeColor: '#eeeeee' }), { inverted: false, lowContrast: true });
   });
 
-  test('a failed check names mismatched corners as the likely reason', () => {
-    assert.equal(Scan.verdict({ decoded: null, payload: 'x', mixedEyes: true }).message,
-      'Couldn’t read this code. Likely reason: a corner frame and center that don’t match.');
-    // Clearer causes come first.
-    assert.equal(Scan.verdict({ decoded: null, payload: 'x', mixedEyes: true, lowContrast: true }).reason, 'contrast');
-  });
 });

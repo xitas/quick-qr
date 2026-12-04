@@ -21,7 +21,7 @@ describe('presets', () => {
         assert.ok(gray(color), `${name}: ${color}`);
       }
       assert.equal(Contrast.styleWarning(style), '', name);
-      assert.equal(Render.eyeWarning(style), '', name);
+      assert.ok(Render.eyeBallsFor(style.eyeFrame).includes(style.eyeBall), name);
       assert.equal(style.transparent, false);
       assert.equal(style.quiet, Render.QUIET_ZONE);
     }

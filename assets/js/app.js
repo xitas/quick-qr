@@ -74,7 +74,6 @@
     wifiSecurity: $('#wifi-security'),
     wifiPassword: $('#wifi-password'),
     togglePassword: $('#togglePassword'),
-    eyeWarning: $('#eyeWarning'),
     eyeColorOn: $('#eyeColorOn'),
     eyeColor: $('#eyeColor'),
     eyeColorValue: $('#eyeColorValue'),
@@ -311,7 +310,6 @@
       payload: cur.payload,
       ...Contrast.styleFlags(cur.style),
       tooSmall: cur.box.module < Render.MIN_SCAN_MODULE,
-      mixedEyes: !!Render.eyeWarning(cur.style),
       logo: cur.style.logo ? state.ecl : null,
     };
     els.scanCheck.dataset.engine = scanDecoder.engine;
@@ -387,6 +385,17 @@
       const on = radiosNamed(name).find((r) => r.checked);
       if (on) look[name] = on.value;
     }
+    // Only the centers that scan with the chosen frame are offered; if the one
+    // picked isn't, the nearest one that is takes its place.
+    const balls = Render.eyeBallsFor(look.eyeFrame);
+    radiosNamed('eyeBall').forEach((r) => {
+      const offered = balls.includes(r.value);
+      r.disabled = !offered;
+      r.nextElementSibling.hidden = !offered;
+    });
+    look.eyeBall = Render.normalizeStyle({ eyeFrame: look.eyeFrame, eyeBall: look.eyeBall }).eyeBall;
+    radiosNamed('eyeBall').forEach((r) => { r.checked = r.value === look.eyeBall; });
+
     look.eyeColor = els.eyeColorOn.checked ? els.eyeColor.value : null;
     els.eyeColor.disabled = !els.eyeColorOn.checked;
     els.eyeColorValue.textContent = els.eyeColorOn.checked ? els.eyeColor.value : 'Foreground';
@@ -497,7 +506,6 @@
     els.eclDesc.textContent = ECL_INFO[state.ecl];
     updateContrastWarning();
     const style = currentStyle();
-    setText(els.eyeWarning, Render.eyeWarning(style));
     setText(els.transparentNote, style.transparent ? 'Transparent codes need a light surface behind them to scan.' : '');
     setText(els.quietWarning, style.quiet < Render.QUIET_ZONE
       ? `Some scanners need a margin of ${Render.QUIET_ZONE} modules to find the code. With less, they may not read it.`
