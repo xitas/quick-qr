@@ -8,7 +8,8 @@
     "test": "node --test \"tests/unit/*.test.js\"",
     "test:browser": "playwright test",
     "test:slow": "node --test \"tests/slow/*.test.js\" && playwright test -c playwright.bench.config.js",
-    "bench": "playwright test -c playwright.bench.config.js"
+    "bench": "playwright test -c playwright.bench.config.js",
+    "icons": "node tools/make-icons.js"
   },
   "engines": {
     "node": ">=22"
