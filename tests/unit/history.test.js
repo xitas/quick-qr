@@ -57,6 +57,7 @@ describe('storage keys', () => {
       history: 'quickqr-history',
       rememberWifi: 'quickqr-remember-wifi-passwords',
       mode: 'quickqr-mode',
+      shareNote: 'quickqr-share-note-seen',
     });
     assert.equal(Store.HISTORY_LIMIT, 10);
   });

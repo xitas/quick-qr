@@ -60,7 +60,9 @@
      19. library.js         → Library      (saved codes: format, migrations, checks, import and export, pure; uses QrTypes, Render, Logo, Batch)
      20. library-db.js      → LibraryDB    (saved codes in IndexedDB, or in memory where it's blocked; uses Library)
      21. saved-view.js      → SavedView    (the Saved list and the name dialog; uses Library, LibraryDB, Render)
-     22. app.js             →              (page UI; uses all of the above)
+     22. share.js           → ShareLink    (share links: encode, decode and check, pure; uses Library, Render, Exporter)
+     23. share-view.js      → ShareView    (the share dialog and opening links; uses ShareLink, Render, Store)
+     24. app.js             →              (page UI; uses all of the above)
   -->
   <script src="assets/vendor/qrcode-generator/qrcode.js" defer></script>
   <script src="assets/js/jsqr-capture.js" defer></script>
@@ -83,6 +85,8 @@
   <script src="assets/js/library.js" defer></script>
   <script src="assets/js/library-db.js" defer></script>
   <script src="assets/js/saved-view.js" defer></script>
+  <script src="assets/js/share.js" defer></script>
+  <script src="assets/js/share-view.js" defer></script>
   <script src="assets/js/app.js" defer></script>
 </head>
 <body>
@@ -173,6 +177,9 @@
         </div>
       </div>
     </section>
+
+    <!-- Shown when a shared link can't be opened. -->
+    <p id="linkStatus" class="message link-status" role="alert" hidden></p>
 
     <!-- Read mode: read a QR code from an image (or the camera). Nothing is uploaded or saved. -->
     <section id="readView" class="read-view" aria-labelledby="readHeading">
@@ -693,7 +700,8 @@
         <div class="actions">
           <button id="copyImage" type="button" class="btn" disabled>Copy image</button>
           <button id="copySvg" type="button" class="btn" disabled>Copy SVG code</button>
-          <button id="saveCode" type="button" class="btn wide" disabled>Save to my codes…</button>
+          <button id="saveCode" type="button" class="btn" disabled>Save…</button>
+          <button id="shareLink" type="button" class="btn" disabled>Share link…</button>
         </div>
         <p id="actionStatus" class="action-status" role="status" aria-live="polite"></p>
       </section>
@@ -738,6 +746,44 @@
   <footer class="footer">Everything runs in your browser. Nothing you type is uploaded.</footer>
 
   <!-- Print WiFi card: options and a preview. The card is never saved. -->
+  <!-- Share a link: the code's content and style in the link itself (share.js). -->
+  <dialog id="shareDialog" class="card-dialog share-dialog" aria-labelledby="shareDialogTitle">
+    <form method="dialog" class="card-dialog-form">
+      <h2 id="shareDialogTitle">Share a link to this code</h2>
+      <p id="sharePrivacy" class="message" data-kind="info" hidden>The code is stored in the link itself and never reaches a server. But anyone with the link can open it, and links can stay in chat history.</p>
+      <div id="sharePasswordField" class="check-block" hidden>
+        <label class="check"><input id="shareIncludePassword" type="checkbox"> Include password</label>
+        <p id="sharePasswordNote" class="message" data-kind="warn" aria-live="polite"></p>
+      </div>
+      <p id="shareLogoNote" class="field-help" hidden>The logo isn’t included in the link.</p>
+      <div class="field">
+        <label for="shareUrl">Link</label>
+        <input id="shareUrl" type="text" readonly spellcheck="false">
+      </div>
+      <p id="shareStatus" class="action-status" role="status" aria-live="polite"></p>
+      <div class="card-actions">
+        <button id="shareCopy" type="button" class="btn primary">Copy link</button>
+        <button id="shareNative" type="button" class="btn" hidden>Share…</button>
+        <button id="shareImage" type="button" class="btn" hidden>Share image</button>
+        <button type="submit" value="close" class="btn">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Opening a shared link: a preview, and a question before anything changes. -->
+  <dialog id="linkDialog" class="card-dialog link-dialog" aria-labelledby="linkDialogTitle">
+    <form method="dialog" class="card-dialog-form">
+      <h2 id="linkDialogTitle">Open this shared code?</h2>
+      <canvas id="linkPreview" class="link-preview" role="img" aria-label="Preview of the shared code"></canvas>
+      <dl id="linkDetails" class="link-details"></dl>
+      <p class="field-help">It replaces the code you have open now.</p>
+      <div class="card-actions">
+        <button type="submit" value="open" class="btn primary">Open this code</button>
+        <button type="submit" value="cancel" class="btn">Keep my current code</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Naming a saved code (save and rename). Never the browser's own prompt. -->
   <dialog id="nameDialog" class="card-dialog name-dialog" aria-labelledby="nameDialogTitle">
     <form method="dialog" class="card-dialog-form">

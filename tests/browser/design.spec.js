@@ -80,6 +80,15 @@ const STATES = {
     await page.getByRole('button', { name: 'Delete “First”' }).click();
     await expect(page.locator('#savedNote')).toContainText('Undo');
   },
+  'share dialog with the password warning': async (page) => {
+    await page.locator('#tab-wifi').click();
+    await page.locator('#wifi-ssid').fill('Office');
+    await page.locator('#wifi-password').fill('correct-horse-9');
+    await page.waitForTimeout(350);
+    await page.locator('#shareLink').click();
+    await page.getByRole('checkbox', { name: 'Include password' }).check();
+    await expect(page.locator('#sharePasswordNote')).toHaveText('⚠ Anyone with the link can see the password.');
+  },
   'batch: preview with an invalid row': async (page) => {
     await page.getByRole('radio', { name: 'Batch' }).check();
     await page.locator('#batchText').fill('ssid,password\nOffice,secret123\n,missing-name\nLab,lab-pass-1\n');
@@ -115,10 +124,6 @@ const STATES = {
     await expect(page.locator('#readStatus')).toHaveAttribute('data-kind', 'warn', { timeout: 15000 });
   },
 };
-
-// States that set up a lot (a logo and many style options) before checking
-// every element of the page; Firefox can need more than 30 seconds for them.
-const HEAVY = new Set(['style options with a logo and warnings']);
 
 // Switch to Read mode and read a QR code the page draws itself.
 async function readGenerated(page, payload) {
@@ -219,7 +224,7 @@ for (const theme of ['light', 'dark']) {
   test.describe(`${theme} theme`, () => {
     for (const [state, setup] of Object.entries(STATES)) {
       test(`only grays in the interface (${state})`, async ({ page }) => {
-        if (HEAVY.has(state)) test.slow();
+        test.slow(); // every element of a large page is checked; Firefox can take over 30 s under load
         await page.emulateMedia({ colorScheme: theme });
         await openApp(page);
         await setup(page);
@@ -237,7 +242,7 @@ for (const theme of ['light', 'dark']) {
       });
 
       test(`all text meets WCAG AA contrast (${state})`, async ({ page }) => {
-        if (HEAVY.has(state)) test.slow();
+        test.slow(); // every element of a large page is checked; Firefox can take over 30 s under load
         await page.emulateMedia({ colorScheme: theme });
         await openApp(page);
         await setup(page);

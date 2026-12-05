@@ -622,6 +622,21 @@ input[type="range"]:focus-visible { outline-offset: 4px; border-radius: 6px; }
 .saved-empty-search:not(:empty) { margin: 0; color: var(--muted); font-size: .875rem; }
 .actions .wide { grid-column: 1 / -1; }
 .name-dialog { width: min(92vw, 26rem); }
+
+/* ---------- Share links ---------- */
+.share-dialog { width: min(92vw, 32rem); }
+.share-dialog input[readonly] { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; }
+.link-dialog { width: min(92vw, 26rem); }
+.link-preview {
+  justify-self: center; width: 180px; height: 180px; border-radius: 8px;
+  background-color: var(--checker-light);
+  background-image: conic-gradient(var(--checker-dark) 25%, transparent 0 50%, var(--checker-dark) 0 75%, transparent 0);
+  background-size: 16px 16px;
+}
+.link-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; }
+.link-details dt { color: var(--muted); font-size: .875rem; }
+.link-details dd { margin: 0; overflow-wrap: anywhere; }
+.link-status { grid-column: 1 / -1; }
 #historyNote:not(:empty) { margin-bottom: 12px; }
 
 /* ---------- Create / Read ----------

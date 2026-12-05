@@ -67,6 +67,7 @@
     btnPdf: $('#downloadPdf'),
     btnCopySvg: $('#copySvg'),
     btnSave: $('#saveCode'),
+    btnShare: $('#shareLink'),
     fileName: $('#fileName'),
     printSizeFields: $('#printSizeFields'),
     printSize: $('#printSize'),
@@ -216,7 +217,7 @@
    * 5. Live preview: validate → build → draw
    * ------------------------------------------------------------ */
   function setActionsEnabled(enabled) {
-    [els.btnPng, els.btnJpeg, els.btnWebp, els.btnSvg, els.btnPdf, els.btnCopy, els.btnCopySvg, els.btnSave].forEach((b) => { b.disabled = !enabled; });
+    [els.btnPng, els.btnJpeg, els.btnWebp, els.btnSvg, els.btnPdf, els.btnCopy, els.btnCopySvg, els.btnSave, els.btnShare].forEach((b) => { b.disabled = !enabled; });
   }
 
   function render({ fromHistory = false } = {}) {
@@ -1118,7 +1119,7 @@
     };
   }
 
-  async function openRecord(record) {
+  async function openRecord(record, { announcement = `Opened “${record.name}”` } = {}) {
     Reader.setMode('create');
     saveHistoryLater.cancel();
     showTab(record.type);
@@ -1142,7 +1143,7 @@
     writeCustomization({ fg: record.fg, bg: record.bg, size: record.size, ecl: record.ecl, style: record.style });
     renderDebounced.cancel();
     render({ fromHistory: true });
-    announce(`Opened “${record.name}”`);
+    announce(announcement);
     if (record.passwordOmitted) {
       showFormMessage({ status: 'empty', field: 'password', message: 'The password wasn’t saved. Type it again.' });
       els.wifiPassword.focus();
@@ -1188,6 +1189,12 @@
   // Batch mode uses Create mode's style, size and error correction.
   BatchView.init({ getLook: () => ({ style: currentStyle(), size: state.size, ecl: state.ecl }) });
   SavedView.init({ getCode: currentCode, openRecord, rememberWifi: () => Store.rememberWifiPasswords() });
+  // Share links: the current code out, a shared code in (without a logo: links never carry one).
+  ShareView.init({
+    getCode: currentCode,
+    getPng: () => (state.current ? canvasBlob() : Promise.resolve(null)),
+    openCode: (code) => openRecord({ ...code, name: '', logo: null }, { announcement: 'Opened the shared code' }),
+  });
   // The WiFi card uses the code as it is now (password included: the card is
   // for guests and is never saved).
   PrintCard.init({

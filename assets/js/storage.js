@@ -14,6 +14,7 @@ var Store = (() => {
     history: 'quickqr-history',
     rememberWifi: 'quickqr-remember-wifi-passwords',
     mode: 'quickqr-mode',          // "create", "read" or "batch"
+    shareNote: 'quickqr-share-note-seen', // "1" once the share privacy note has been shown
   };
   const HISTORY_LIMIT = 10;
 
