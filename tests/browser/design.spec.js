@@ -87,7 +87,7 @@ const STATES = {
     await page.waitForTimeout(350);
     await page.locator('#shareLink').click();
     await page.getByRole('checkbox', { name: 'Include password' }).check();
-    await expect(page.locator('#sharePasswordNote')).toHaveText('⚠ Anyone with the link can see the password.');
+    await expect(page.locator('#sharePasswordNote')).toHaveText('Anyone with the link can see the password.');
   },
   'batch: preview with an invalid row': async (page) => {
     await page.getByRole('radio', { name: 'Batch' }).check();

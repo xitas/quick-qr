@@ -39,7 +39,7 @@ test.describe('the Share link dialog', () => {
     await expect(page.locator('#sharePasswordNote')).toHaveText('The password is left out of the link. People who open it type it themselves.');
     const without = await page.locator('#shareUrl').inputValue();
     await box.check();
-    await expect(page.locator('#sharePasswordNote')).toHaveText('⚠ Anyone with the link can see the password.');
+    await expect(page.locator('#sharePasswordNote')).toHaveText('Anyone with the link can see the password.');
     await expect(page.locator('#shareUrl')).not.toHaveValue(without);
     await expect(page.locator('#shareLogoNote')).toBeHidden();
     await page.getByRole('button', { name: 'Close' }).click();

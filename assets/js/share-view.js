@@ -32,7 +32,7 @@ var ShareView = (() => {
   async function updateLink() {
     const include = hasPassword(current) && els.includePassword.checked;
     els.passwordNote.textContent = include
-      ? '⚠ Anyone with the link can see the password.'
+      ? 'Anyone with the link can see the password.'
       : 'The password is left out of the link. People who open it type it themselves.';
     els.passwordNote.dataset.kind = include ? 'warn' : 'info';
     const hash = await ShareLink.encode(current, { includePassword: include });
