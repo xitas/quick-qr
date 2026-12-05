@@ -17,6 +17,8 @@ A simple QR code generator that runs entirely in your browser. Nothing you type 
 - **Batch mode:** paste or upload a CSV file (comma, semicolon or tab separated), match its columns to a QR type's fields, check every row, then download up to 1,000 codes as a ZIP of PNG and/or SVG files, or print them several to a page with captions and cut lines. The data never leaves your device and is never saved
 - **Scan check:** every code is read back after it's drawn, with ✓ when it scans or ⚠ and the likely reason when it doesn't
 - **Read mode:** read a QR code from an image (upload, drag and drop or paste) or with the camera. It shows the contents as plain text, with readable fields for links, WiFi, contacts, email, phone, SMS and locations. Links are never opened automatically, and anything that isn't an http or https link, or that uses lookalike characters, gets a warning. **Create a code from this** opens the matching Create tab with the fields filled in
+- **Saved codes:** keep codes on purpose, with a name: search, sort, rename, duplicate, delete with Undo, and open them again with their style and logo. They're kept in this browser (IndexedDB), and the library can be exported to a .json file and imported again
+- **Share links:** the code and its style travel in the link itself (compressed, after the #), so they never reach a server. WiFi passwords are left out unless you include them. Opening a link shows a preview and asks before replacing your code
 - **History:** the last 10 codes are saved in your browser; click one to reload it. WiFi passwords are left out unless you choose to keep them
 - **Checks:** inline messages for invalid input, a warning when colors have too little contrast, and a warning (with a one-click fix) when the code is too dense for its size to scan
 - **Crisp output:** every module is a whole number of pixels, so codes scan reliably at any size
@@ -63,6 +65,11 @@ assets/
     batch.js               Batch mode: CSV reading, column matching, row checks, the ZIP
     batch-view.js          Batch mode's page
     batch-worker.js        Builds Batch mode's files off the main thread
+    library.js             Saved codes: format, checks, export and import
+    library-db.js          Keeps saved codes in IndexedDB
+    saved-view.js          The Saved list and the name dialog
+    share.js               Share links: encoding, decoding and checks
+    share-view.js          The share dialog and opening shared links
     app.js                 Page UI: form, tabs, preview, actions, history
   vendor/qrcode-generator/ The QR code library and its license
   vendor/jsqr/             The QR code reader and its license
