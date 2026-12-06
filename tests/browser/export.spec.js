@@ -60,12 +60,16 @@ test.describe('the Export panel', () => {
         // followed, and the file it would save is read from there.
         testInfo.annotations.push({ type: 'webp-download', description: 'Firefox: read from the download link; Playwright’s Firefox doesn’t report WebP downloads' });
         await page.evaluate(() => {
+          // The blob the download link points to. Not simply the last blob made:
+          // the scan check can start its worker (from a script blob) just after.
+          const blobs = new Map();
           const make = URL.createObjectURL;
-          URL.createObjectURL = (blob) => { window.__lastBlob = blob; return make.call(URL, blob); };
+          URL.createObjectURL = (blob) => { const url = make.call(URL, blob); blobs.set(url, blob); return url; };
           const click = HTMLAnchorElement.prototype.click;
           HTMLAnchorElement.prototype.click = function () {
             if (!this.download) return click.call(this);
             window.__lastName = this.download; // recorded, not followed
+            window.__lastBlob = blobs.get(this.href);
             return undefined;
           };
         });
@@ -76,14 +80,17 @@ test.describe('the Export panel', () => {
         });
         await page.locator(button).click();
         await expect.poll(() => page.evaluate(() => window.__statuses.filter(Boolean)), { timeout: 15000 }).toEqual(['WebP downloaded']);
-        const { name, b64 } = await page.evaluate(async () => {
+        const { name, type, b64 } = await page.evaluate(async () => {
           const bytes = new Uint8Array(await window.__lastBlob.arrayBuffer());
           let s = '';
           bytes.forEach((v) => { s += String.fromCharCode(v); });
-          return { name: window.__lastName, b64: btoa(s) };
+          return { name: window.__lastName, type: window.__lastBlob.type, b64: btoa(s) };
         });
         expect(name).toBe('qr-email-name@example.com.webp');
-        fs.writeFileSync(file, Buffer.from(b64, 'base64'));
+        expect(type).toBe('image/webp');
+        const bytes = Buffer.from(b64, 'base64');
+        expect([bytes.toString('latin1', 0, 4), bytes.toString('latin1', 8, 12)]).toEqual(['RIFF', 'WEBP']);
+        fs.writeFileSync(file, bytes);
       } else {
         expect((await saveDownload(page, button, file)).suggestedFilename()).toBe(`qr-email-name@example.com.${ext}`);
       }
