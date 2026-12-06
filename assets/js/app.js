@@ -1212,6 +1212,9 @@
     els.historyNote.textContent = 'For your privacy, saved WiFi passwords were removed from history.';
   }
 
+  // Offline use: the service worker, over https or on localhost only.
+  PwaView.init();
+
   readCustomization();
   syncWifiSecurity();
   syncEvent();

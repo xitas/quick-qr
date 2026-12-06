@@ -9,7 +9,8 @@
     "test:browser": "playwright test",
     "test:slow": "node --test \"tests/slow/*.test.js\" && playwright test -c playwright.bench.config.js",
     "bench": "playwright test -c playwright.bench.config.js",
-    "icons": "node tools/make-icons.js"
+    "icons": "node tools/make-icons.js",
+    "build-sw": "node tools/build-sw.js"
   },
   "engines": {
     "node": ">=22"

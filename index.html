@@ -67,7 +67,9 @@
      21. saved-view.js      → SavedView    (the Saved list and the name dialog; uses Library, LibraryDB, Render)
      22. share.js           → ShareLink    (share links: encode, decode and check, pure; uses Library, Render, Exporter)
      23. share-view.js      → ShareView    (the share dialog and opening links; uses ShareLink, Render, Store)
-     24. app.js             →              (page UI; uses all of the above)
+     24. pwa.js             → Pwa          (installed and offline app: service worker, shortcuts, opened files, pure)
+     25. pwa-view.js        → PwaView      (registers the service worker; uses Pwa)
+     26. app.js             →              (page UI; uses all of the above)
   -->
   <script src="assets/vendor/qrcode-generator/qrcode.js" defer></script>
   <script src="assets/js/jsqr-capture.js" defer></script>
@@ -92,6 +94,8 @@
   <script src="assets/js/saved-view.js" defer></script>
   <script src="assets/js/share.js" defer></script>
   <script src="assets/js/share-view.js" defer></script>
+  <script src="assets/js/pwa.js" defer></script>
+  <script src="assets/js/pwa-view.js" defer></script>
   <script src="assets/js/app.js" defer></script>
 </head>
 <body>
