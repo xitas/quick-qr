@@ -584,7 +584,11 @@ var Render = (() => {
     const box = layout(p.count, size, p.quiet);
     canvas.width = size;
     canvas.height = size;
-    const ctx = canvas.getContext('2d');
+    // willReadFrequently: the scan check reads these pixels back, and a canvas
+    // kept in memory (not on the GPU) is faster to read. It also spares the
+    // page starting the GPU for its first drawing, which Lighthouse measured
+    // as over a second of blocked main thread on a fresh mobile profile.
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (p.background) {
       ctx.fillStyle = p.background;
       ctx.fillRect(0, 0, size, size);

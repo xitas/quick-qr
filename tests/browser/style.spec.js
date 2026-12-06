@@ -351,3 +351,46 @@ test.describe('presets', () => {
     await expect(page.getByRole('button', { name: 'Dots' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
+
+test.describe('the canvas', () => {
+  // drawToCanvas asks for an in-memory canvas (willReadFrequently), which is
+  // faster for the scan check to read and spares starting the GPU. It must
+  // draw exactly the same pixels as a default canvas, for every style.
+  test('an in-memory canvas draws exactly the same pixels as a default one', async ({ page }) => {
+    await openApp(page, 'file');
+    const result = await page.evaluate(async () => {
+      const lc = document.createElement('canvas');
+      lc.width = lc.height = 64;
+      const lx = lc.getContext('2d');
+      lx.fillStyle = '#333333';
+      lx.beginPath(); lx.arc(32, 32, 28, 0, 7); lx.fill();
+      const href = lc.toDataURL('image/png');
+      const image = new Image();
+      image.src = href;
+      await image.decode();
+      const logo = { href, image, width: 64, height: 64, size: 0.2, pad: 'circle' };
+      const styles = Render.PRESETS.map((p) => p.style).concat([
+        { modules: 'connected', eyeFrame: 'circle', eyeBall: 'dot', gradient: { type: 'radial', to: '#777777' } },
+        { modules: 'rounded', transparent: true, quiet: 1 },
+        { modules: 'dots', eyeFrame: 'square', eyeBall: 'square', logo },
+      ]);
+      const differing = [];
+      for (const [i, style] of styles.entries()) {
+        for (const size of [200, 333, 512]) {
+          const qr = Render.createQr('https://example.com/canvas', style.logo ? 'H' : 'M');
+          const fresh = document.createElement('canvas');
+          Render.drawToCanvas(fresh, qr, size, style);
+          const gpu = document.createElement('canvas');
+          gpu.getContext('2d'); // a default context first: drawToCanvas then gets this one
+          Render.drawToCanvas(gpu, qr, size, style);
+          const a = fresh.getContext('2d').getImageData(0, 0, size, size).data;
+          const b = gpu.getContext('2d').getImageData(0, 0, size, size).data;
+          if (a.some((v, k) => v !== b[k])) differing.push(`${i}@${size}`);
+        }
+      }
+      return { checked: styles.length * 3, differing };
+    });
+    expect(result.checked).toBe(24);
+    expect(result.differing).toEqual([]);
+  });
+});

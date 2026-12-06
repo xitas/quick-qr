@@ -22,7 +22,7 @@
 'use strict';
 
 // <files> written by tools/build-sw.js; do not edit by hand
-var VERSION = "032dc025cd56";
+var VERSION = "27def8168371";
 var FILES = {
   "index.html": "90e98bf9b3ad2882",
   "manifest.webmanifest": "ecaeeff8a927a351",
@@ -45,7 +45,7 @@ var FILES = {
   "assets/js/qr-parse.js": "ee9cc825f967c87a",
   "assets/js/qr-types.js": "7e7d060673cad55d",
   "assets/js/read.js": "3191864bfc5444c3",
-  "assets/js/render.js": "2f46ff5325077509",
+  "assets/js/render.js": "7436efd48204bcda",
   "assets/js/saved-view.js": "281bdaa14dfb9bc1",
   "assets/js/scan.js": "67fac868bcac7dc6",
   "assets/js/share-view.js": "865ff8b2f76b14fa",
