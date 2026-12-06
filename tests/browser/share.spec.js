@@ -4,7 +4,7 @@
 'use strict';
 
 const { test, expect } = require('@playwright/test');
-const { openApp, decodeCanvas, FILE_URL } = require('./helpers.js');
+const { openApp, newContext, decodeCanvas, FILE_URL } = require('./helpers.js');
 
 // Every test here opens dialogs and pages in fresh browsers, which under a
 // full parallel run can take Firefox over 30 seconds (a new page alone took 10).
@@ -95,7 +95,7 @@ test.describe('opening a shared link', () => {
     await page.waitForTimeout(350);
     const url = await linkFor(page);
 
-    const context = await browser.newContext();
+    const context = await newContext(browser);
     const fresh = await context.newPage();
     await openApp(fresh);
     await fresh.locator('#text-content').fill('my own code');
@@ -133,7 +133,7 @@ test.describe('opening a shared link', () => {
     const without = await linkFor(page);
     const withPw = await linkFor(page, { includePassword: true });
 
-    const context = await browser.newContext();
+    const context = await newContext(browser);
     const fresh = await context.newPage();
     await fresh.goto(`/index.html${without.slice(without.indexOf('#'))}`);
     await expect(fresh.locator('#linkDetails')).toContainText('PasswordNot included: you’ll type it');

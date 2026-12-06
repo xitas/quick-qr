@@ -6,7 +6,7 @@ const { test, expect } = require('@playwright/test');
 const { PNG } = require('pngjs');
 const { Render } = require('../helpers/app.js');
 const { fakeCanvas, pngToPixels, decodeBoth } = require('../helpers/pixels.js');
-const { openApp, fillSample, readHistory, decodeCanvas, SAMPLES } = require('./helpers.js');
+const { openApp, newContext, fillSample, readHistory, decodeCanvas, SAMPLES } = require('./helpers.js');
 
 const PASSWORD = 'pa:ss\\word"1'; // SAMPLES.wifi's password
 
@@ -310,7 +310,7 @@ test.describe('other fixes', () => {
   });
 
   test('with the file name box empty, download names use a local time stamp (fixed bug 12)', async ({ browser }) => {
-    const context = await browser.newContext({ timezoneId: 'Asia/Karachi' }); // UTC+5
+    const context = await newContext(browser, { timezoneId: 'Asia/Karachi' }); // UTC+5
     const page = await context.newPage();
     await page.clock.setFixedTime(new Date('2026-01-15T22:30:00Z'));
     await openApp(page);

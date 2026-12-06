@@ -12,6 +12,9 @@ const { test, expect } = require('@playwright/test');
 const { startServer } = require('./server.js');
 const build = require('../../tools/build-sw.js');
 
+// These tests are about the service worker, so they let it run (it's blocked
+// by default; see playwright.config.js).
+test.use({ serviceWorkers: 'allow' });
 test.beforeEach(() => { test.slow(); });
 
 const PASSWORD = 'correct-horse-9';

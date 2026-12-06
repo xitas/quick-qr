@@ -10,6 +10,9 @@ const { test, expect } = require('@playwright/test');
 const { openApp } = require('./helpers.js');
 const { recordStreams, fakeCamera, allTracksStopped } = require('./camera-tools.js');
 
+// These tests are about the service worker, so they let it run (it's blocked
+// by default; see playwright.config.js).
+test.use({ serviceWorkers: 'allow' });
 test.beforeEach(() => { test.slow(); });
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';

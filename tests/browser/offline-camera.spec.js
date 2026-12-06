@@ -10,6 +10,9 @@ const { openApp } = require('./helpers.js');
 const { FAKE_CAMERA_PAYLOAD } = require('./fake-camera.js');
 const { recordStreams, fakeCamera, allTracksStopped } = require('./camera-tools.js');
 
+// These tests are about the service worker, so they let it run (it's blocked
+// by default; see playwright.config.js).
+test.use({ serviceWorkers: 'allow' });
 test.beforeEach(() => { test.slow(); });
 
 async function openOfflineRead(page, context, camera) {

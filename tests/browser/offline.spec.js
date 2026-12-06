@@ -17,6 +17,9 @@ const build = require('../../tools/build-sw.js');
 
 // Each test installs the service worker and reloads offline, which can take
 // Firefox a while under a full parallel run.
+// These tests are about the service worker, so they let it run (it's blocked
+// by default; see playwright.config.js).
+test.use({ serviceWorkers: 'allow' });
 test.beforeEach(() => { test.slow(); });
 
 // While offline, the browser itself may log a file it couldn't fetch; that's expected.

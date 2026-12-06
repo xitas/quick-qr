@@ -46,6 +46,11 @@ for (const [type, s] of Object.entries(SAMPLES)) {
   s.label = `QR code for ${QrTypes.TYPES[type].label}: ${res.summary}`;
 }
 
+// A browser context for a test to make itself, with service workers blocked
+// like the page fixture's (playwright.config.js); browser.newContext() doesn't
+// pick up the config's options.
+const newContext = (browser, options = {}) => browser.newContext({ serviceWorkers: 'block', ...options });
+
 // Opens the app and records console errors, page errors and any request that leaves the machine.
 async function openApp(page, mode = 'http') {
   const external = [];
@@ -112,4 +117,4 @@ async function saveDownload(page, button, file, { retry = true } = {}) {
   return download;
 }
 
-module.exports = { FILE_URL, SAMPLES, openApp, fillSample, decodeCanvas, decodePngFile, decodeSvgFile, readHistory, saveDownload, ROOT };
+module.exports = { FILE_URL, newContext, SAMPLES, openApp, fillSample, decodeCanvas, decodePngFile, decodeSvgFile, readHistory, saveDownload, ROOT };

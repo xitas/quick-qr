@@ -19,6 +19,11 @@ module.exports = defineConfig({
     baseURL: `http://127.0.0.1:${PORT}/`,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // No service worker unless a test asks for one: installing it (fetching
+    // and caching every app file) slowed every http test. Only the offline,
+    // update and install tests allow it, with test.use({ serviceWorkers: 'allow' }).
+    // Contexts a test makes itself use newContext() from helpers.js.
+    serviceWorkers: 'block',
   },
   projects: [
     { name: 'chromium', testIgnore: CAMERA_TESTS, use: { ...devices['Desktop Chrome'] } },

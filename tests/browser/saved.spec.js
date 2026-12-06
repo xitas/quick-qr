@@ -4,7 +4,7 @@
 'use strict';
 
 const { test, expect } = require('@playwright/test');
-const { openApp, decodeCanvas } = require('./helpers.js');
+const { openApp, newContext, decodeCanvas } = require('./helpers.js');
 
 async function saveAs(page, name) {
   await page.locator('#saveCode').click();
@@ -203,7 +203,7 @@ test.describe('exporting and importing the library', () => {
     expect(json).not.toContain('correct-horse-9');
     expect(JSON.parse(json).note).toBe('WiFi passwords are not included.');
 
-    const context = await browser.newContext();
+    const context = await newContext(browser);
     const fresh = await context.newPage();
     await openApp(fresh);
     await fresh.locator('#savedImportFile').setInputFiles(file);
