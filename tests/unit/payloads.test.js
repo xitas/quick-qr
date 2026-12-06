@@ -257,3 +257,9 @@ describe('WiFi payload without the password (for history)', () => {
     assert.equal(QrTypes.wifiPayload({ ...f, security: 'nopass' }), 'WIFI:T:nopass;S:My\\;Net;H:true;;');
   });
 });
+
+test('the first message, written in index.html so it shows before the scripts run, is the empty Text tab’s', () => {
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'index.html'), 'utf8');
+  const shown = /<p id="formMessage"[^>]*>([^<]*)<\/p>/.exec(html)[1];
+  assert.equal(shown, QrTypes.TYPES.text.build({ content: '' }).message);
+});

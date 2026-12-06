@@ -3,7 +3,7 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
-const { SAMPLES, openApp, fillSample, decodeCanvas, decodePngFile, decodeSvgFile, readHistory, saveDownload, ROOT } = require('./helpers.js');
+const { SAMPLES, openApp, newContext, FILE_URL, fillSample, decodeCanvas, decodePngFile, decodeSvgFile, readHistory, saveDownload, ROOT } = require('./helpers.js');
 
 const TYPES = Object.keys(SAMPLES);
 
@@ -201,4 +201,16 @@ test.describe('local server only', () => {
     expect(await decodeCanvas(page)).toEqual({ jsqr: 'https://example.com/download', zxing: 'https://example.com/download' });
     expect(errors).toEqual([]);
   });
+});
+
+test('the first message shows before the scripts run, and stays the same once they have', async ({ browser, page }) => {
+  // It's the page's largest text on a phone at first, so it's written in index.html.
+  const context = await newContext(browser, { javaScriptEnabled: false });
+  const bare = await context.newPage();
+  await bare.goto(FILE_URL);
+  await expect(bare.locator('#formMessage')).toHaveText('Type some text or paste a link to get started.');
+  await context.close();
+  await openApp(page);
+  await expect(page.locator('#formMessage')).toHaveText('Type some text or paste a link to get started.');
+  await expect(page.locator('#formMessage')).toHaveAttribute('data-kind', 'info');
 });

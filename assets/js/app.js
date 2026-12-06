@@ -175,12 +175,15 @@
       el.removeAttribute('aria-describedby');
     });
 
+    // Only change the text when it changes, so screen readers announce it once
+    // (the first message is already in index.html, so it shows before the scripts run).
+    const say = (text) => { if (els.message.textContent !== text) els.message.textContent = text; };
     if (res.status === 'ok') {
-      els.message.textContent = res.hint || '';
+      say(res.hint || '');
       els.message.dataset.kind = res.hint ? 'hint' : '';
       return;
     }
-    els.message.textContent = res.message;
+    say(res.message);
     els.message.dataset.kind = res.status === 'invalid' ? 'error' : 'info';
 
     const field = res.field && $(`[name="${res.field}"]`, panelFor(state.type));
