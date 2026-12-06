@@ -20,8 +20,14 @@ async function wifiCode(page) {
 async function linkFor(page, { includePassword = false } = {}) {
   await page.locator('#shareLink').click();
   await expect(page.getByRole('dialog', { name: 'Share a link to this code' })).toBeVisible();
-  if (includePassword) await page.getByRole('checkbox', { name: 'Include password' }).check();
   await expect(page.locator('#shareUrl')).toHaveValue(/#v1[zu]\./);
+  if (includePassword) {
+    // The new link takes a moment (it's compressed), so wait until it has replaced the old one.
+    const before = await page.locator('#shareUrl').inputValue();
+    await page.getByRole('checkbox', { name: 'Include password' }).check();
+    await expect(page.locator('#shareUrl')).not.toHaveValue(before);
+    await expect(page.locator('#shareUrl')).toHaveValue(/#v1[zu]\./);
+  }
   const url = await page.locator('#shareUrl').inputValue();
   await page.getByRole('button', { name: 'Close' }).click();
   return url;
