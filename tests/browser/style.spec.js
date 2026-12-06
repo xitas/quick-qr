@@ -144,6 +144,8 @@ test.describe('corner eyes', () => {
     const offered = () => page.locator('input[name="eyeBall"]:not(:disabled)').evaluateAll((els) => els.map((e) => e.value));
     expect(await offered()).toEqual(['square', 'rounded']);
     await expect(page.locator('label[for="eyeBall-dot"]')).toBeHidden();
+    // The radios that aren't offered are hidden too, so none is left without its label.
+    expect(await page.locator('input[name="eyeBall"][hidden]').evaluateAll((els) => els.map((e) => e.value))).toEqual(['circle', 'dot']);
 
     await page.locator('label[for="eyeFrame-circle"]').click();
     expect(await offered()).toEqual(['circle', 'dot']);

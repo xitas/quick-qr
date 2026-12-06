@@ -413,6 +413,8 @@
     radiosNamed('eyeBall').forEach((r) => {
       const offered = balls.includes(r.value);
       r.disabled = !offered;
+      // Hidden with its label, so no unlabeled radio is left for screen readers.
+      r.hidden = !offered;
       r.nextElementSibling.hidden = !offered;
     });
     look.eyeBall = Render.normalizeStyle({ eyeFrame: look.eyeFrame, eyeBall: look.eyeBall }).eyeBall;
