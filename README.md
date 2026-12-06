@@ -23,6 +23,24 @@ A simple QR code generator that runs entirely in your browser. Nothing you type 
 - **Checks:** inline messages for invalid input, a warning when colors have too little contrast, and a warning (with a one-click fix) when the code is too dense for its size to scan
 - **Crisp output:** every module is a whole number of pixels, so codes scan reliably at any size
 - **System, light and dark themes** in a calm monochrome style, keyboard navigation and screen-reader labels
+- **Install and offline use:** install it as an app, and it keeps working without a connection (see below)
+
+## Install and offline use
+
+Quick QR can be installed as an app, and works offline after your first visit.
+
+- **Install:** in Chrome or Edge, on a computer or on Android, click **Install app** at the top of the page. It only shows when the browser can install the app, and not once it's installed. On iPhone and iPad, tap **Share**, then **Add to Home Screen**.
+- **Shortcuts:** right-click the installed app's icon (or press and hold it on Android) for **Scan a QR code**, which opens Read mode with the camera, and **New WiFi code**.
+- **Open files with it:** once it's installed in Chrome or Edge on a computer, choose Quick QR in your system's **Open with** menu. An image (PNG, JPG, WebP or GIF) opens in Read mode, a `.csv` file in Batch mode, and a library `.json` file exported from Saved goes to Import. Each file is checked exactly like an upload.
+- **Offline:** a service worker keeps the app's own files: the page, its styles and scripts, the bundled QR library and reader with their licenses, the icons and the manifest. After one visit, everything works without a connection: every type, styles, logos, the scan check, Read mode with images and the camera, Batch, every export, the WiFi card, Saved, Recent and share links.
+- **Your data stays yours:** the service worker never keeps your codes, logos, the images you read, CSV files or share links. Saved codes and Recent stay in your browser's IndexedDB and localStorage, as before.
+- **Updates:** when a new version is published, a message says **A new version is available.** Click **Reload** to switch, or **Not now** to keep working and get it next time. The page never reloads by itself. Your current code and its style come back after the reload, except a WiFi password, which is never kept: the page asks you to type it again.
+- **Remove the app:** in the app window, open its menu (**⋯** in the title bar) and choose **Uninstall**, or go to `chrome://apps` or `edge://apps`. On Android, press and hold the icon and choose **Uninstall**. On iPhone and iPad, press and hold it and choose **Remove App**.
+- **Clear the offline copy:** on the site, open the site settings (the icon left of the address) and choose **Delete data** or **Clear site data**, or in DevTools go to **Application → Storage → Clear site data**. This also removes your saved codes, history and settings, so export your saved codes first.
+
+The service worker only runs over https (GitHub Pages) or on `localhost`. Opened straight from disk, the page works as before, without offline use or installing.
+
+Sharing an image to the app from Android's share sheet isn't supported: the service worker would have to receive your image and hold it until the page opens, and it never handles your data.
 
 ## Run locally
 
@@ -45,6 +63,8 @@ python -m http.server
 
 ```
 index.html                 Page markup and script load order
+manifest.webmanifest       The app manifest: names, icons, shortcuts, file types
+sw.js                      The service worker: keeps the app's files for offline use
 assets/
   css/style.css            Styles and the light and dark themes
   js/
@@ -70,14 +90,19 @@ assets/
     saved-view.js          The Saved list and the name dialog
     share.js               Share links: encoding, decoding and checks
     share-view.js          The share dialog and opening shared links
+    pwa.js                 Offline and installed app: shortcuts, opened files, keeping a code across updates
+    pwa-view.js            The service worker, the update message, Install app and opened files
     app.js                 Page UI: form, tabs, preview, actions, history
+  icons/                   The app's icons, made by tools/make-icons.js
   vendor/qrcode-generator/ The QR code library and its license
   vendor/jsqr/             The QR code reader and its license
 tests/
   unit/                    Node tests: payloads, contrast, history, SVG, scanning
   browser/                 Playwright tests in Chromium and Firefox
   fixtures/                Recorded sample output and saved history
-tools/                     Helper scripts (coming soon)
+tools/
+  make-icons.js            Makes every icon file and the <head> links (npm run icons)
+  build-sw.js              Writes the service worker's file list and hashes (npm run build-sw)
 ```
 
 ## Running tests
@@ -91,6 +116,8 @@ npm run test:slow          # the full scan size sweep, long fuzz runs and the de
 npx playwright install     # first time only: download Chromium and Firefox
 npm run test:browser       # browser tests in Chromium and Firefox, including camera tests with a fake camera
 ```
+
+After changing any of the app's files, run `npm run build-sw`, so visitors get the new version. A unit test fails until the service worker's file list is current.
 
 The scan tests build real QR codes, draw them the same way the app does, and read them back with two independent readers ([jsQR](https://github.com/cozmo/jsQR) and [ZXing](https://github.com/Sec-ant/zxing-wasm)). Exported PDFs are rendered with [pdf.js](https://github.com/mozilla/pdf.js) and ZIP files opened with [fflate](https://github.com/101arrowz/fflate) before reading them back; both are only used by the tests. Known bugs are recorded as *todo* tests in Node and as *expected failures* in Playwright. They're listed in the output, but they don't fail the run.
 
