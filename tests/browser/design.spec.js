@@ -89,6 +89,14 @@ const STATES = {
     await page.getByRole('checkbox', { name: 'Include password' }).check();
     await expect(page.locator('#sharePasswordNote')).toHaveText('Anyone with the link can see the password.');
   },
+  'a new version is available': async (page) => {
+    // The bar as pwa-view.js shows it (the update itself is in update.spec.js).
+    await page.evaluate(() => {
+      document.getElementById('updateBar').hidden = false;
+      document.getElementById('updateText').textContent = 'A new version is available.';
+    });
+    await expect(page.locator('#updateBar')).toBeVisible();
+  },
   'batch: preview with an invalid row': async (page) => {
     await page.getByRole('radio', { name: 'Batch' }).check();
     await page.locator('#batchText').fill('ssid,password\nOffice,secret123\n,missing-name\nLab,lab-pass-1\n');

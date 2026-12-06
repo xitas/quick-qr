@@ -22,11 +22,11 @@
 'use strict';
 
 // <files> written by tools/build-sw.js; do not edit by hand
-var VERSION = "31bb84564870";
+var VERSION = "8b2eb2ef7609";
 var FILES = {
-  "index.html": "84299c353689405c",
-  "assets/css/style.css": "e07f7e36a655d407",
-  "assets/js/app.js": "0dde111ee89eb6d9",
+  "index.html": "be9c019fe4957f8d",
+  "assets/css/style.css": "d8e04ccfff5b3fad",
+  "assets/js/app.js": "c1c183933125f6bd",
   "assets/js/batch-view.js": "2dfbaf85bb3a914c",
   "assets/js/batch-worker.js": "8350c93b3811013d",
   "assets/js/batch.js": "5a7dc3f2b198410a",
@@ -39,8 +39,8 @@ var FILES = {
   "assets/js/library.js": "fc59644b5c97d00f",
   "assets/js/logo.js": "57e8fb0006b621b5",
   "assets/js/print.js": "49c0ce23361e57f3",
-  "assets/js/pwa-view.js": "c698aed1eaff555c",
-  "assets/js/pwa.js": "06a2cd7054841f30",
+  "assets/js/pwa-view.js": "1854750647b66557",
+  "assets/js/pwa.js": "5beaa35a0e3a2b1e",
   "assets/js/qr-parse.js": "ee9cc825f967c87a",
   "assets/js/qr-types.js": "7e7d060673cad55d",
   "assets/js/read.js": "3191864bfc5444c3",

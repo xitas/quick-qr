@@ -852,6 +852,13 @@
     </form>
   </dialog>
 
+  <!-- A new version is ready (pwa-view.js). It never reloads by itself. -->
+  <div id="updateBar" class="update-bar" role="status" hidden>
+    <span id="updateText"></span>
+    <button id="updateReload" type="button" class="btn primary small">Reload</button>
+    <button id="updateLater" type="button" class="btn small">Not now</button>
+  </div>
+
   <!-- Filled only while a card prints, then emptied. -->
   <div id="printArea" aria-hidden="true"></div>
   <style id="printPage"></style>

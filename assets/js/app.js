@@ -1119,8 +1119,12 @@
     };
   }
 
-  async function openRecord(record, { announcement = `Opened “${record.name}”` } = {}) {
-    Reader.setMode('create');
+  async function openRecord(record, {
+    announcement = `Opened “${record.name}”`,
+    passwordMessage = 'The password wasn’t saved. Type it again.',
+    switchMode = true,
+  } = {}) {
+    if (switchMode) Reader.setMode('create');
     saveHistoryLater.cancel();
     showTab(record.type);
     writeFields(record.type, record.fields);
@@ -1145,8 +1149,8 @@
     render({ fromHistory: true });
     announce(announcement);
     if (record.passwordOmitted) {
-      showFormMessage({ status: 'empty', field: 'password', message: 'The password wasn’t saved. Type it again.' });
-      els.wifiPassword.focus();
+      showFormMessage({ status: 'empty', field: 'password', message: passwordMessage });
+      if (Reader.getMode() === 'create') els.wifiPassword.focus();
     }
   }
 
@@ -1212,12 +1216,21 @@
     els.historyNote.textContent = 'For your privacy, saved WiFi passwords were removed from history.';
   }
 
-  // Offline use: the service worker, over https or on localhost only.
-  PwaView.init();
-
   readCustomization();
   syncWifiSecurity();
   syncEvent();
   renderHistory();
   render();
+
+  // Offline use and updates: the service worker (over https or on localhost
+  // only), and the code kept across the reload into a new version, which
+  // comes back here without its WiFi password.
+  PwaView.init({
+    getCode: currentCode,
+    openCode: (code, { passwordRemoved }) => openRecord({ ...code, name: '', passwordOmitted: passwordRemoved }, {
+      announcement: 'Updated to the new version',
+      passwordMessage: 'Type the WiFi password again.',
+      switchMode: false,
+    }),
+  });
 })();
