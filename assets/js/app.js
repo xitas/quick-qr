@@ -1232,5 +1232,11 @@
       passwordMessage: 'Type the WiFi password again.',
       switchMode: false,
     }),
+    // The installed app's "New WiFi code" shortcut.
+    newCode: (type) => {
+      showTab(type);
+      const first = $('input:not([type="hidden"]):not(:disabled), textarea, select', panelFor(type));
+      if (first) first.focus();
+    },
   });
 })();

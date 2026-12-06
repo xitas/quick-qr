@@ -22,12 +22,13 @@
 'use strict';
 
 // <files> written by tools/build-sw.js; do not edit by hand
-var VERSION = "8b2eb2ef7609";
+var VERSION = "17a9be64a3bc";
 var FILES = {
-  "index.html": "be9c019fe4957f8d",
-  "assets/css/style.css": "d8e04ccfff5b3fad",
-  "assets/js/app.js": "c1c183933125f6bd",
-  "assets/js/batch-view.js": "2dfbaf85bb3a914c",
+  "index.html": "0d35a7098d28424a",
+  "manifest.webmanifest": "ecaeeff8a927a351",
+  "assets/css/style.css": "777b649dde87ff29",
+  "assets/js/app.js": "0388055d57310671",
+  "assets/js/batch-view.js": "09ed42b1f88dd42a",
   "assets/js/batch-worker.js": "8350c93b3811013d",
   "assets/js/batch.js": "5a7dc3f2b198410a",
   "assets/js/camera.js": "1db88162c0879b1c",
@@ -39,13 +40,13 @@ var FILES = {
   "assets/js/library.js": "fc59644b5c97d00f",
   "assets/js/logo.js": "57e8fb0006b621b5",
   "assets/js/print.js": "49c0ce23361e57f3",
-  "assets/js/pwa-view.js": "1854750647b66557",
-  "assets/js/pwa.js": "5beaa35a0e3a2b1e",
+  "assets/js/pwa-view.js": "60fc70beb6bdb71b",
+  "assets/js/pwa.js": "3e143045d8ce7a84",
   "assets/js/qr-parse.js": "ee9cc825f967c87a",
   "assets/js/qr-types.js": "7e7d060673cad55d",
   "assets/js/read.js": "3191864bfc5444c3",
   "assets/js/render.js": "2f46ff5325077509",
-  "assets/js/saved-view.js": "c1219bf9f71da027",
+  "assets/js/saved-view.js": "281bdaa14dfb9bc1",
   "assets/js/scan.js": "67fac868bcac7dc6",
   "assets/js/share-view.js": "865ff8b2f76b14fa",
   "assets/js/share.js": "6eae757e1aadd4c9",

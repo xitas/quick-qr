@@ -266,5 +266,5 @@ var SavedView = (() => {
     refresh();
   }
 
-  return { init, refresh, save, get records() { return records.slice(); } };
+  return { init, refresh, save, importFile: importLibrary, get records() { return records.slice(); } };
 })();

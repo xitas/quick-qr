@@ -308,5 +308,5 @@ var BatchView = (() => {
   // Create mode's style, size or level changed: recheck (the level sets how much fits).
   const refresh = () => { if (csv && !els.setup.hidden) check(); };
 
-  return { init, parse, refresh, cancel };
+  return { init, parse, refresh, cancel, readFile };
 })();

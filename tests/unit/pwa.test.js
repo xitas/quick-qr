@@ -73,3 +73,37 @@ describe('keeping Create mode across the reload for a new version', () => {
     assert.equal(back.code.size, 512);
   });
 });
+
+describe('shortcuts, opened files and iPhone', () => {
+  test('the manifest’s shortcuts open the right mode; anything else is ignored', () => {
+    assert.deepEqual(Pwa.launchAction('https://xitas.github.io/quick-qr/?action=scan'), { action: 'scan', mode: 'read', camera: true });
+    assert.deepEqual(Pwa.launchAction('./?action=wifi'), { action: 'wifi', mode: 'create', type: 'wifi' });
+    assert.deepEqual(Pwa.launchAction('?action=wifi#v1z.abc'), { action: 'wifi', mode: 'create', type: 'wifi' });
+    for (const bad of [null, '', 'https://xitas.github.io/quick-qr/', '?action=delete', '?action=__proto__', '?action=toString', '#?action=scan', '?mode=read']) {
+      assert.equal(Pwa.launchAction(bad), null, String(bad));
+    }
+  });
+
+  test('opened files: images to Read, .csv to Batch, .json to Import, anything else nowhere', () => {
+    const kind = (name, type = '') => Pwa.fileKind({ name, type });
+    assert.equal(kind('photo.jpg', 'image/jpeg'), 'image');
+    assert.equal(kind('screen.PNG', 'image/png'), 'image');
+    assert.equal(kind('code.webp', ''), 'image');
+    assert.equal(kind('codes.csv', 'text/csv'), 'csv');
+    assert.equal(kind('codes.csv', 'application/vnd.ms-excel'), 'csv'); // Windows' type for .csv
+    assert.equal(kind('quick-qr-library.json', 'application/json'), 'library');
+    assert.equal(kind('logo.svg', 'image/svg+xml'), null);
+    assert.equal(kind('notes.txt', 'text/plain'), null);
+    assert.equal(kind('run.exe', 'application/x-msdownload'), null);
+    assert.equal(Pwa.fileKind(null), null);
+    assert.equal(Pwa.fileKind({ type: 'image/png' }), null);
+  });
+
+  test('iPhone and iPad, including an iPad that says it is a Mac', () => {
+    const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+    assert.equal(Pwa.isIOS(iphone, 'iPhone', 5), true);
+    assert.equal(Pwa.isIOS('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 5), true);
+    assert.equal(Pwa.isIOS('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 0), false);
+    assert.equal(Pwa.isIOS('Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32', 0), false);
+  });
+});

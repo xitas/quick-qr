@@ -89,6 +89,18 @@ const STATES = {
     await page.getByRole('checkbox', { name: 'Include password' }).check();
     await expect(page.locator('#sharePasswordNote')).toHaveText('Anyone with the link can see the password.');
   },
+  'Install app and its note': async (page) => {
+    await page.evaluate(() => {
+      const e = new Event('beforeinstallprompt', { cancelable: true });
+      e.prompt = () => {};
+      e.userChoice = Promise.resolve({ outcome: 'dismissed' });
+      window.dispatchEvent(e);
+      const note = document.getElementById('installNote');
+      note.textContent = 'Tap Share, then Add to Home Screen.';
+      note.dataset.kind = 'info';
+    });
+    await expect(page.getByRole('button', { name: 'Install app' })).toBeVisible();
+  },
   'a new version is available': async (page) => {
     // The bar as pwa-view.js shows it (the update itself is in update.spec.js).
     await page.evaluate(() => {

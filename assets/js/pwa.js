@@ -7,6 +7,11 @@
      across the reload into a new version. Never a WiFi password: it is
      removed before anything is stored, and the page asks for it again. What
      comes back is checked like any stored data (Library.check).
+   - launchAction: the manifest's shortcuts (?action=scan opens Read mode
+     with the camera, ?action=wifi a new WiFi code).
+   - fileKind: where a file opened with the installed app goes: an image to
+     Read mode, a .csv file to Batch, a library .json file to Import.
+   - isIOS: iPhone and iPad, where installing is Share, Add to Home Screen.
    Pure: no document, no window. Uses Library (global).
    Exposes: Pwa
    ============================================================ */
@@ -63,7 +68,47 @@ var Pwa = (() => {
     return { code: essentials(record), passwordRemoved };
   }
 
-  return { canUseServiceWorker, RELOAD_KEY, forReload, fromReload };
+  /* ------------------------------------------------------------
+   * Shortcuts and opened files.
+   * ------------------------------------------------------------ */
+  const ACTIONS = {
+    scan: { mode: 'read', camera: true },
+    wifi: { mode: 'create', type: 'wifi' },
+  };
+
+  /** The shortcut in an address or its query (?action=…), or null. */
+  function launchAction(address) {
+    if (typeof address !== 'string') return null;
+    // The query only: a share link's hash can hold anything.
+    const hash = address.indexOf('#');
+    const before = hash < 0 ? address : address.slice(0, hash);
+    const q = before.indexOf('?');
+    if (q < 0) return null;
+    const params = new URLSearchParams(before.slice(q + 1));
+    const action = params.get('action');
+    return Object.prototype.hasOwnProperty.call(ACTIONS, action) ? { action, ...ACTIONS[action] } : null;
+  }
+
+  const IMAGE_TYPES = /^image\/(png|jpeg|webp|gif|bmp)$/i;
+  const IMAGE_NAMES = /\.(png|jpe?g|webp|gif|bmp)$/i;
+
+  /** Where an opened file goes: 'image' (Read), 'csv' (Batch), 'library' (Import), or null. */
+  function fileKind(file) {
+    if (!file || typeof file.name !== 'string') return null;
+    const type = typeof file.type === 'string' ? file.type : '';
+    if (IMAGE_TYPES.test(type) || (!type && IMAGE_NAMES.test(file.name))) return 'image';
+    if (/\.csv$/i.test(file.name) || /^text\/csv$/i.test(type)) return 'csv';
+    if (/\.json$/i.test(file.name) || /^application\/json$/i.test(type)) return 'library';
+    if (IMAGE_NAMES.test(file.name)) return 'image';
+    return null;
+  }
+
+  /** iPhone and iPad (an iPad says it is a Mac, but has a touch screen). */
+  function isIOS(userAgent, platform, maxTouchPoints) {
+    return /iPad|iPhone|iPod/.test(userAgent || '') || (platform === 'MacIntel' && maxTouchPoints > 1);
+  }
+
+  return { canUseServiceWorker, RELOAD_KEY, forReload, fromReload, launchAction, fileKind, isIOS };
 })();
 
 // Lets Node tests require() this file; ignored in the browser.

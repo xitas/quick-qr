@@ -8,7 +8,13 @@
      reloads by itself. Before reloading, Create mode's code is kept in
      sessionStorage (never a WiFi password: Pwa.forReload) and comes back
      after the reload; if the WiFi password was removed, the page asks for it.
-   Depends on: Pwa
+   - Install app, where the browser offers installing (hidden once
+     installed); on iPhone and iPad it says how (Share, Add to Home Screen).
+   - The installed app's shortcuts (?action=scan, ?action=wifi) and files
+     opened with it (launchQueue): images go to Read mode, .csv files to
+     Batch and library .json files to Import, through the same checks as an
+     upload.
+   Depends on: Pwa, Reader, BatchView, SavedView
    Exposes: PwaView
    ============================================================ */
 var PwaView = (() => {
@@ -29,6 +35,119 @@ var PwaView = (() => {
     set(key, value) { try { sessionStorage.setItem(key, value); return true; } catch { return false; } },
     remove(key) { try { sessionStorage.removeItem(key); } catch { /* blocked */ } },
   };
+
+  function note(text, kind = 'info') {
+    els.note.textContent = text;
+    els.note.dataset.kind = kind;
+  }
+
+  /* ------------------------------------------------------------
+   * Install app.
+   * ------------------------------------------------------------ */
+  let installPrompt = null;
+  const IOS_TIP = 'Tap Share, then Add to Home Screen.';
+  const overHttp = () => /^https?:$/.test(location.protocol);
+  const isInstalled = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const isIOS = () => Pwa.isIOS(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
+
+  function syncInstall() {
+    const wasShown = !els.install.hidden;
+    els.install.hidden = !overHttp() || isInstalled() || !(installPrompt || isIOS());
+    // Focus doesn't vanish with the button.
+    if (wasShown && els.install.hidden && document.activeElement === document.body) {
+      const theme = document.querySelector('input[name="theme"]:checked');
+      if (theme) theme.focus();
+    }
+  }
+
+  async function installApp() {
+    if (installPrompt) {
+      const prompt = installPrompt;
+      installPrompt = null; // each offer can be used once
+      els.install.focus();
+      try {
+        prompt.prompt();
+        await prompt.userChoice;
+      } catch { /* closed */ }
+      syncInstall();
+      return;
+    }
+    if (isIOS()) note(IOS_TIP);
+  }
+
+  function initInstall() {
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault(); // the page's own button instead of the browser's banner
+      installPrompt = e;
+      syncInstall();
+    });
+    window.addEventListener('appinstalled', () => {
+      installPrompt = null;
+      syncInstall();
+      note('Quick QR is installed.', 'ok');
+    });
+    els.install.addEventListener('click', installApp);
+    syncInstall();
+  }
+
+  /* ------------------------------------------------------------
+   * Shortcuts, and files opened with the installed app.
+   * ------------------------------------------------------------ */
+  let startupHref = null; // the shortcut this page was opened with, already applied
+
+  function applyAction(act) {
+    if (!act) return;
+    Reader.setMode(act.mode);
+    if (act.type) hooks.newCode(act.type);
+    if (act.camera) Reader.startCamera();
+  }
+
+  function startupAction() {
+    const act = Pwa.launchAction(location.href);
+    if (!act) return;
+    startupHref = location.href;
+    // Drop ?action= from the address, so reloading doesn't start the camera again.
+    try {
+      history.replaceState(history.state, '', location.pathname + location.hash);
+    } catch { /* not allowed here */ }
+    applyAction(act);
+  }
+
+  function openFile(file) {
+    const kind = Pwa.fileKind(file);
+    if (kind === 'image') {
+      Reader.setMode('read');
+      Reader.readImage(file);
+    } else if (kind === 'csv') {
+      Reader.setMode('batch');
+      BatchView.readFile(file);
+    } else if (kind === 'library') {
+      Reader.setMode('create');
+      SavedView.importFile(file);
+    } else {
+      note('Quick QR can’t open that file. Open an image of a QR code, a .csv file or a Quick QR library (.json).', 'error');
+    }
+  }
+
+  function initLaunchQueue() {
+    const queue = window.launchQueue;
+    if (!queue || typeof queue.setConsumer !== 'function') return;
+    queue.setConsumer(async (params) => {
+      if (!params) return;
+      if (params.files && params.files.length) {
+        let file = null;
+        try { file = await params.files[0].getFile(); } catch { /* unreadable */ }
+        if (file) openFile(file);
+        else note('That file couldn’t be opened.', 'error');
+        return;
+      }
+      // A shortcut used while the app is open (launch_handler: focus-existing).
+      // The launch that opened this page was handled already.
+      if (params.targetURL && params.targetURL === startupHref) { startupHref = null; return; }
+      startupHref = null;
+      applyAction(Pwa.launchAction(params.targetURL));
+    });
+  }
 
   /* ------------------------------------------------------------
    * A new version is ready.
@@ -110,11 +229,16 @@ var PwaView = (() => {
       text: $('#updateText'),
       reload: $('#updateReload'),
       later: $('#updateLater'),
+      install: $('#installApp'),
+      note: $('#installNote'),
     };
     document.addEventListener('focusin', (e) => { if (!els.bar.contains(e.target)) lastFocus = e.target; });
     els.reload.addEventListener('click', reloadForUpdate);
     els.later.addEventListener('click', hideUpdate);
     restoreCode();
+    startupAction();
+    initInstall();
+    initLaunchQueue();
     registerWorker();
   }
 

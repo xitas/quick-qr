@@ -137,6 +137,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding: 20px 16px 12px;
   display: flex; align-items: center; justify-content: space-between;
 }
+.topbar-actions { display: flex; align-items: center; gap: 10px; }
+.install-note:not(:empty) { max-width: 968px; margin: 0 max(16px, calc((100% - 968px) / 2)) 12px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 1.05rem; }
 .brand-mark { width: 26px; height: 26px; color: var(--text); }
 
