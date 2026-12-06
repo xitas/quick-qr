@@ -199,6 +199,8 @@ test.describe('the share sheet', () => {
     await page.getByRole('button', { name: 'Share…' }).click();
     await expect(page.locator('#shareStatus')).toHaveText('Shared');
     await page.getByRole('button', { name: 'Share image' }).click();
+    // The PNG is made first, which takes a moment under load.
+    await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(2);
     const shared = await page.evaluate(() => window.__shared);
     expect(shared[0].url).toMatch(/#v1[zu]\./);
     expect(shared[1].files[0].slice(0, 2)).toEqual(['qr-code.png', 'image/png']);
