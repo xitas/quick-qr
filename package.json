@@ -10,6 +10,7 @@
     "test:slow": "node --test \"tests/slow/*.test.js\" && playwright test -c playwright.bench.config.js",
     "bench": "playwright test -c playwright.bench.config.js",
     "icons": "node tools/make-icons.js",
+    "og-image": "node tools/make-og-image.js",
     "build-sw": "node tools/build-sw.js"
   },
   "engines": {
